@@ -5,7 +5,7 @@ from voussoirkit import vlogging
 log = vlogging.get_logger(__name__, '$1')
 
 # Put this above main
-@vlogging.main_decorator
+@vlogging.main_decorator(log=log)
 ]]></content>
     <tabTrigger>vlogging</tabTrigger>
     <scope>source.python</scope>
