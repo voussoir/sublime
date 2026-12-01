@@ -262,6 +262,9 @@ contexts:
         - include: string-interpolation
   identifier-create:
     - meta_content_scope: meta.toc-list.full-identifier.sql
+    - match: (?i)\bon\b
+      comment: ON in CREATE INDEX ... ON table
+      scope: keyword.operator.word.sql
     - match: '(?:(\w+)|''([^'']+)''|"([^"]+)"|`([^`]+)`){{end_identifier}}'
       scope: meta.toc-list.full-identifier.sql
       captures:

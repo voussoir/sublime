@@ -110,15 +110,18 @@ create table fancy_table (
 CREATE INDEX ON fancy_table(mytime);
 --     ^^^^^ keyword.other.sql
 --           ^^ - entity.name.function.sql
+--           ^^ keyword.operator.word.sql
 --              ^^^^^^^^^^^ entity.name.function.sql
 
 CREATE INDEX ON fancy_table USING gin (fancy_column gin_trgm_ops);
 --     ^^^^^ keyword.other.sql
 --           ^^ - entity.name.function.sql
+--           ^^ keyword.operator.word.sql
 
 CREATE UNIQUE INDEX ON fancy_table(fancy_column,mycount) WHERE myflag IS NULL;
 --     ^^^^^^^^^^^^ keyword.other.sql
 --                  ^^ - entity.name.function.sql
+--                  ^^ keyword.operator.word.sql
 --                     ^^^^^^^^^^^ entity.name.function.sql
 --                                                       ^^^^^ keyword.other.DML.sql
 --                                                                    ^^ keyword.operator.logical.sql
@@ -126,6 +129,10 @@ CREATE UNIQUE INDEX ON fancy_table(fancy_column,mycount) WHERE myflag IS NULL;
 
 create fulltext index if not exists `myindex` ON mytable;
 --     ^^^^^^^^^^^^^^ keyword.other.sql
+--                                            ^^ keyword.operator.word.sql
+
+CREATE INDEX IF NOT EXISTS index_photo_tag_rel_photoid ON photo_tag_rel(photoid);
+--                                                     ^^ keyword.operator.word.sql
 
 ALTER TABLE dbo.testing123 ADD COLUMN mycolumn longtext;
 --                         ^^^ keyword.other.add.sql
