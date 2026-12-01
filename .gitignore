@@ -1,2 +1,4 @@
 voussoir/*.pyc
 *.cache
+
+.stfolder/*
