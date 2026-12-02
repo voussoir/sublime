@@ -143,7 +143,6 @@ contexts:
         1: constant.other.database-name.sql
         2: constant.other.table-name.sql
     - include: strings
-    - include: regexps
     - match: (\()(\))
       comment: Allow for special ↩ behavior
       scope: meta.block.sql
@@ -186,39 +185,10 @@ contexts:
     - match: ^\s*(\*)(?!/)
       captures:
         1: punctuation.definition.comment.sql
-  regexps:
-    - match: /(?=\S.*/)
-      scope: punctuation.definition.string.begin.sql
-      push:
-        - meta_include_prototype: false
-        - meta_scope: string.regexp.sql
-        - match: /
-          scope: punctuation.definition.string.end.sql
-          pop: true
-        - include: string-interpolation
-        - match: \\/
-          scope: constant.character.escape.slash.sql
-    - match: '%r\{'
-      comment: We should probably handle nested bracket pairs!?! -- Allan
-      scope: punctuation.definition.string.begin.sql
-      push:
-        - meta_include_prototype: false
-        - meta_scope: string.regexp.modr.sql
-        - match: '\}'
-          scope: punctuation.definition.string.end.sql
-          pop: true
-        - include: string-interpolation
   string-escape:
     - meta_include_prototype: false
     - match: \\.
       scope: constant.character.escape.sql
-  string-interpolation:
-    - meta_include_prototype: false
-    - match: '(#\{)([^\}]*)(\})'
-      scope: string.interpolated.sql
-      captures:
-        1: punctuation.definition.string.begin.sql
-        3: punctuation.definition.string.end.sql
   strings:
     - match: "'"
       scope: punctuation.definition.string.begin.sql
@@ -250,16 +220,6 @@ contexts:
         - match: '"'
           scope: punctuation.definition.string.end.sql
           pop: true
-        - include: string-interpolation
-    - match: '%\{'
-      scope: punctuation.definition.string.begin.sql
-      push:
-        - meta_include_prototype: false
-        - meta_scope: string.other.quoted.brackets.sql
-        - match: '\}'
-          scope: punctuation.definition.string.end.sql
-          pop: true
-        - include: string-interpolation
   identifier-create:
     - meta_content_scope: meta.toc-list.full-identifier.sql
     - match: (?i)\bon\b
