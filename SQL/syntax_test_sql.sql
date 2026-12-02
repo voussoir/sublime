@@ -351,21 +351,50 @@ SELECT columns FROM table WHERE
 --                                                           ^ punctuation.definition.string.end
 --                                                             ^^ comment.line.double-dash punctuation.definition.comment
 
+BEGIN DEFERRED;
+-- <- keyword.other.LUW.sql
+--    ^^^^^^^^ keyword.other.LUW.sql
 
+BEGIN IMMEDIATE;
+-- <- keyword.other.LUW.sql
+--    ^^^^^^^^^ keyword.other.LUW.sql
 
+BEGIN EXCLUSIVE TRANSACTION;
+-- <- keyword.other.LUW.sql
+--    ^^^^^^^^^ keyword.other.LUW.sql
+--              ^^^^^^^^^^^ keyword.other.LUW.sql
 
+COMMIT TRANSACTION;
+-- <- keyword.other.LUW.sql
+--     ^^^^^^^^^^^ keyword.other.LUW.sql
 
 ROLLBACK WORK;
 -- <- keyword.other.LUW.sql
 --       ^^^^ keyword.other.LUW.sql
 
 
+CREATE TEMP TABLE temp_table (id INTEGER PRIMARY KEY AUTOINCREMENT);
+--     ^^^^ keyword.other.sql
+--          ^^^^^ keyword.other.sql
+--                ^^^^^^^^^^ entity.name.function.sql
+--                                                   ^^^^^^^^^^^^^ storage.modifier.sql
 
 CREATE VIRTUAL TABLE virtual_table USING fts5(data);
 --     ^^^^^^^ keyword.other.sql
 --             ^^^^^ keyword.other.sql
 --                   ^^^^^^^^^^^^^ entity.name.function.sql
 
+CREATE TABLE typed (a BLOB, b FLOAT, c DOUBLE, d CLOB, e JSON, f INT2, g INT8, h MEDIUMINT, i ANY, j TINYINT);
+--                    ^^^^ storage.type.sql
+--                            ^^^^^ storage.type.sql
+--                                     ^^^^^^ storage.type.sql
+--                                               ^^^^ storage.type.sql
+--                                                       ^^^^ storage.type.sql
+--                                                               ^^^^ storage.type.sql
+--                                                                       ^^^^ storage.type.sql
+--                                                                               ^^^^^^^^^ storage.type.sql
+--                                                                                            ^^^ storage.type.sql
+--                                                                                                   ^^^^^^^ storage.type.sql
 
 CREATE INDEX idx_name ON tbl (a);
 --           ^^^^^^^^ entity.name.function.sql
@@ -382,43 +411,164 @@ ALTER TABLE alter_me RENAME TO new_me;
 --                   ^^^^^^ keyword.other.rename.sql
 --                          ^^ keyword.other.rename.sql
 
+CREATE TABLE constraints (u TEXT UNIQUE, i INTEGER PRIMARY KEY AUTOINCREMENT);
+--                               ^^^^^^ storage.modifier.sql
+--                                                             ^^^^^^^^^^^^^ storage.modifier.sql
 
+CREATE TABLE strict_tbl (x INT) STRICT;
+--                              ^^^^^^ keyword.other.sql
 
+CREATE TABLE without_rowid (x INT) WITHOUT ROWID;
+--                                 ^^^^^^^ keyword.other.sql
+--                                         ^^^^^ keyword.other.sql
 
+CREATE TABLE generated (x INT GENERATED ALWAYS AS (1) STORED);
+--                            ^^^^^^^^^ keyword.other.sql
+--                                      ^^^^^^ keyword.other.sql
+--                                             ^^ keyword.other.sql
+--                                                    ^^^^^^ keyword.other.sql
 
+CREATE TABLE defer_tbl (a INT DEFERRABLE INITIALLY DEFERRED);
+--                            ^^^^^^^^^^ keyword.other.sql
+--                                                 ^^^^^^^^ keyword.other.sql
 
+CREATE TABLE fk_tbl (a INT REFERENCES p(a) ON DELETE NO ACTION);
+--                                            ^^^^^^ storage.modifier.sql
+--                                                   ^^ storage.modifier.sql
+--                                                      ^^^^^^ storage.modifier.sql
 
+CREATE TABLE coll_tbl (a TEXT COLLATE NOCASE);
+--                            ^^^^^^^ keyword.other.sql
 
+SELECT 0x1F, 1.5, .5, 1e3, X'5351';
+--     ^^^^ constant.numeric.sql
+--           ^^^ constant.numeric.sql
+--            ^^ constant.numeric.sql
+--                    ^^^ constant.numeric.sql
+--                         ^ constant.other.blob.sql
 
+INSERT OR REPLACE INTO t (a) VALUES (1) RETURNING a;
+--^^^^^^ keyword.other.DML.sql
+--        ^^^^^^^ keyword.other.DML.sql
+--                ^^^^ keyword.other.DML.sql
+--                                      ^^^^^^^^^ keyword.other.DML.sql
 
+REPLACE INTO t (a) VALUES (1);
+--^^^^^^^ keyword.other.DML.sql
+--      ^^^^ keyword.other.DML.sql
 
+INSERT INTO t (a) VALUES (1) ON CONFLICT (a) DO UPDATE SET a = excluded.a;
+--                           ^^ keyword.operator.word.sql
+--                              ^^^^^^^^ keyword.other.DML.sql
+--                                           ^^ keyword.other.DML.sql
+--                                              ^^^^^^ keyword.other.DML.sql
+--                                                             ^^^^^^^^ keyword.other.DML.sql
 
+WITH RECURSIVE c AS (SELECT 1) SELECT * FROM c;
+-- <- keyword.other.DML.sql
+--   ^^^^^^^^^ keyword.other.DML.sql
 
+WITH c AS MATERIALIZED (SELECT 1) SELECT * FROM c;
+--        ^^^^^^^^^^^^ keyword.other.DML.sql
 
+SELECT a FROM x INTERSECT SELECT a FROM y;
+--              ^^^^^^^^^ keyword.other.DML.sql
 
+SELECT a FROM x EXCEPT SELECT a FROM y;
+--              ^^^^^^ keyword.other.DML.sql
 
+SELECT * FROM a FULL OUTER JOIN b ON a.id = b.id;
+--              ^^^^ keyword.other.DML.sql
+--                   ^^^^^ keyword.other.DML.sql
+--                         ^^^^ keyword.other.DML.sql
 
+SELECT * FROM t ORDER BY a DESC NULLS LAST LIMIT 1 OFFSET 2;
+--                              ^^^^^ keyword.other.order.sql
+--                                    ^^^^ keyword.other.order.sql
+--                                                 ^^^^^^ keyword.other.DML.sql
 
+SELECT * FROM t INDEXED BY idx;
+--              ^^^^^^^ keyword.other.DML.sql
+--                      ^^ keyword.other.DML.sql
 
+SELECT * FROM t NOT INDEXED;
+--              ^^^ keyword.other.DML.sql
+--                  ^^^^^^^ keyword.other.DML.sql
 
+SELECT COUNT(DISTINCT a) FROM t;
+--           ^^^^^^^^ keyword.other.DML.sql
 
+SELECT ALL a FROM t;
+--     ^^^ keyword.other.DML.sql
 
+SELECT * FROM t WHERE a GLOB 'x*';
+--                      ^^^^ keyword.operator.logical.sql
 
+SELECT * FROM t WHERE a ISNULL;
+--                      ^^^^^^ keyword.operator.logical.sql
 
+SELECT CAST(a AS INTEGER) FROM t;
+--     ^^^^ support.function.sql
 
+SELECT sum(a) OVER (PARTITION BY b ORDER BY c ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) FROM t;
+--            ^^^^ keyword.other.window.sql
+--                  ^^^^^^^^^ keyword.other.window.sql
+--                                            ^^^^ keyword.other.window.sql
+--                                                         ^^^^^^^^^ keyword.other.window.sql
+--                                                                   ^^^^^^^^^ keyword.other.window.sql
+--                                                                                 ^^^^^^^ keyword.other.window.sql
 
+SELECT sum(a) FILTER (WHERE a > 0) OVER () FROM t;
+--            ^^^^^^ keyword.other.window.sql
 
+SELECT a, row_number() OVER win FROM t WINDOW win AS (ORDER BY a);
+--                     ^^^^ keyword.other.window.sql
+--                                     ^^^^^^ keyword.other.window.sql
 
+SELECT COALESCE(a, 0), SUBSTR(b, 1, 2), JSON_EXTRACT(c, '$.x'), CAST(a AS TEXT) FROM t;
+--     ^^^^^^^^ support.function.sql
+--                     ^^^^^^ support.function.sql
+--                                      ^^^^^^^^^^^^ support.function.json.sql
+--                                                              ^^^^ support.function.sql
 
+SAVEPOINT s;
+-- <- keyword.other.LUW.sql
 
+RELEASE SAVEPOINT s;
+--^^^^^^^ keyword.other.LUW.sql
+--      ^^^^^^^^^ keyword.other.LUW.sql
 
+ROLLBACK TO SAVEPOINT s;
+--^^^^^^^^ keyword.other.LUW.sql
+--       ^^ keyword.other.LUW.sql
+--          ^^^^^^^^^ keyword.other.LUW.sql
 
+END TRANSACTION;
+--^^^ keyword.other.LUW.sql
+--  ^^^^^^^^^^^ keyword.other.LUW.sql
 
+ATTACH DATABASE 'x.db' AS x;
+--^^^^^^ keyword.other.sql
+--     ^^^^^^^^ keyword.other.sql
 
+DETACH DATABASE x;
+--^^^^^^ keyword.other.sql
+--     ^^^^^^^^ keyword.other.sql
 
+VACUUM INTO 'x.db';
+-- <- keyword.other.sql
+--     ^^^^ keyword.other.DML.sql
 
+ANALYZE;
+-- <- keyword.other.sql
 
+REINDEX;
+-- <- keyword.other.sql
 
+EXPLAIN QUERY PLAN SELECT 1;
+--^^^^^^^ keyword.other.sql
+--      ^^^^^ keyword.other.sql
+--            ^^^^ keyword.other.sql
 
 CREATE TRIGGER trg BEFORE INSERT ON tbl FOR EACH ROW WHEN NEW.a IS NULL BEGIN SELECT 1; END;
 --             ^^^ entity.name.function.sql
@@ -474,14 +624,48 @@ ALTER TABLE ONLY t ADD COLUMN a INT;
 --          ^^^^ keyword.other.sql
 --               ^ entity.name.function.sql
 
+CREATE TABLE gen_virt (x INT GENERATED ALWAYS AS (1) VIRTUAL);
+--                                                   ^^^^^^^ keyword.other.sql
 
+CREATE TABLE conf (a INT UNIQUE ON CONFLICT REPLACE);
+--                       ^^^^^^ storage.modifier.sql
+--                                 ^^^^^^^^ keyword.other.DML.sql
+--                                          ^^^^^^^ keyword.other.conflict.sql
 
+CREATE TRIGGER trg AFTER UPDATE OF a ON tbl BEGIN SELECT 1; END;
+--                 ^^^^^ keyword.other.sql
+--                       ^^^^^^ keyword.other.DML.sql
+--                              ^^ keyword.other.DML.sql
 
+SELECT * FROM t WHERE a = ? AND b = ?2;
+--                        ^ variable.parameter.sql
+--                                  ^^ variable.parameter.sql
 
+SELECT :name, @name, $name FROM t;
+--     ^^^^^ variable.parameter.sql
+--            ^^^^^ variable.parameter.sql
+--                   ^^^^^ variable.parameter.sql
 
+SELECT a & b, a | b, a << 1, ~a, a ->> '$.x' FROM t;
+--       ^ keyword.operator.bitwise.sql
+--              ^ keyword.operator.bitwise.sql
+--                     ^^ keyword.operator.bitwise.sql
+--                           ^ keyword.operator.bitwise.sql
+--                                 ^^^ keyword.operator.comparison.sql
 
+SELECT sum(a) OVER (ORDER BY a ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW EXCLUDE TIES) FROM t;
+--                                                                              ^^^^^^^ keyword.other.window.sql
+--                                                                                      ^^^^ keyword.other.window.sql
 
+SELECT RAISE(IGNORE), REPLACE(a, 'x', 'y'), GROUP_CONCAT(a), LIKELIHOOD(a, 0.5) FROM t;
+--     ^^^^^ support.function.sql
+--                    ^^^^^^^ support.function.sql
+--                                          ^^^^^^^^^^^^ support.function.sql
+--                                                           ^^^^^^^^^^ support.function.sql
 
+SELECT json_each(a), JSON_EXTRACT(b, '$.y') FROM t;
+--     ^^^^^^^^^ support.function.json.sql
+--                   ^^^^^^^^^^^^ support.function.json.sql
 
 PRAGMA foreign_keys(off);
 --                  ^^^ constant.language.boolean.sql
@@ -493,6 +677,9 @@ PRAGMA temp_store = MEMORY;
 PRAGMA locking_mode = EXCLUSIVE;
 --                    ^^^^^^^^^ constant.language.pragma-value.sql
 
+INSERT OR IGNORE INTO t (a) VALUES (1);
+-- <- keyword.other.DML.sql
+--        ^^^^^^ keyword.other.DML.sql
 
 
 create table meta_scope_tbl (id int);
@@ -509,6 +696,11 @@ DROP TABLE drop_cascade CASCADE;
 --         ^^^^^^^^^^^^ entity.name.function.sql
 --                      ^^^^^^^ keyword.other.cascade.sql
 
+INSERT INTO t (a) VALUES (1) ON CONFLICT DO NOTHING;
+--                           ^^ keyword.operator.word.sql
+--                              ^^^^^^^^ keyword.other.DML.sql
+--                                       ^^ keyword.other.DML.sql
+--                                          ^^^^^^^ keyword.other.DML.sql
 
 
 CREATE TRIGGER meta_trg BEFORE INSERT ON t BEGIN SELECT 1; SELECT 2; END;
