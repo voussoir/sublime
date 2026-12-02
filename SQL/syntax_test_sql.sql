@@ -20,14 +20,14 @@ SELECT "My /* Crazy Column Name" FROM my_table;
 
 
 ;CREATE TABLE foo (id INTEGER PRIMARY KEY);
- -- <- keyword.other.create
---^^^^^ keyword.other.create
+ -- <- keyword.other.ddl
+--^^^^^ keyword.other.ddl
 --      ^^^^^ keyword.other
 --            ^^^ entity.name.function
 --               ^^^^^^^^^^^^^^^^^^^^^^^^^^^ - entity.name.function
 
 create table some_schema.test2( id serial );
---^^^^ meta.create keyword.other.create
+--^^^^ meta.create keyword.other.ddl
 --     ^^^^^ meta.create keyword.other
 --           ^^^^^^^^^^^^ - entity.name.function
 --                      ^ punctuation.accessor.dot
@@ -35,7 +35,7 @@ create table some_schema.test2( id serial );
 --                            ^^^^^^^^^^^^^^ - entity.name.function
 
 create table some_schema . test2 ( id serial );
---^^^^ meta.create keyword.other.create
+--^^^^ meta.create keyword.other.ddl
 --     ^^^^^ meta.create keyword.other
 --           ^^^^^^^^^^^^^^ - entity.name
 --                       ^ punctuation.accessor.dot
@@ -43,14 +43,14 @@ create table some_schema . test2 ( id serial );
 --                              ^^^^^^^^^^^^^^^ - entity.name.function
 
 create table "testing123" (id integer);
---^^^^ meta.create keyword.other.create
+--^^^^ meta.create keyword.other.ddl
 --     ^^^^^ meta.create keyword.other
 --           ^ - entity.name.function
 --            ^^^^^^^^^^ entity.name.function
 --                      ^^^^^^^^^^^^^^^^ - entity.name.function
 
 create table `dbo`."testing123" (id integer);
---^^^^ meta.create keyword.other.create
+--^^^^ meta.create keyword.other.ddl
 --     ^^^^^ meta.create keyword.other
 --           ^^^^^^^ - entity.name.function
 --                ^ punctuation.accessor.dot
@@ -142,8 +142,41 @@ ALTER TABLE dbo.testing123 ADD COLUMN mycolumn longtext;
 ALTER TABLE testing123 CHANGE COLUMN mycolumn mycolumn ENUM('foo', 'bar');
 --                                                     ^^^^ storage.type.sql
 
+ALTER TABLE photos DROP COLUMN thumbnail;
+--                 ^^^^ keyword.other.drop.sql
+--                      ^^^^^^ keyword.other.sql
+
+ALTER TABLE photos RENAME TO images;
+--                 ^^^^^^ keyword.other.rename.sql
+--                        ^^ keyword.other.rename.sql
+
+ALTER TABLE photos RENAME COLUMN thumbnail TO image;
+--                 ^^^^^^ keyword.other.rename.sql
+--                        ^^^^^^ keyword.other.sql
+--                                         ^^ keyword.other.rename.sql
+
+ALTER TABLE photos RENAME COLUMN "old name" TO image;
+--                 ^^^^^^ keyword.other.rename.sql
+--                        ^^^^^^ keyword.other.sql
+--                                          ^^ keyword.other.rename.sql
+
+PRAGMA foreign_keys = on;
+--                    ^^ constant.language.boolean.sql
+
+PRAGMA foreign_keys = off;
+--                    ^^^ constant.language.boolean.sql
+
+PRAGMA legacy_alter_table = yes;
+--                          ^^^ constant.language.boolean.sql
+
+PRAGMA legacy_alter_table = no;
+--                          ^^ constant.language.boolean.sql
+
+SELECT * FROM a JOIN b ON a.id = b.id;
+--                     ^^ keyword.operator.word.sql
+
 DROP TABLE IF EXISTS testing123;
--- <- meta.drop.sql keyword.other.create.sql
+-- <- meta.drop.sql keyword.other.ddl.sql
 --            ^^^^^^ keyword.operator.logical.sql
 
 select *
@@ -317,3 +350,173 @@ SELECT columns FROM table WHERE
 --                                                          ^ constant.character.escape
 --                                                           ^ punctuation.definition.string.end
 --                                                             ^^ comment.line.double-dash punctuation.definition.comment
+
+
+
+
+
+ROLLBACK WORK;
+-- <- keyword.other.LUW.sql
+--       ^^^^ keyword.other.LUW.sql
+
+
+
+CREATE VIRTUAL TABLE virtual_table USING fts5(data);
+--     ^^^^^^^ keyword.other.sql
+--             ^^^^^ keyword.other.sql
+--                   ^^^^^^^^^^^^^ entity.name.function.sql
+
+
+CREATE INDEX idx_name ON tbl (a);
+--           ^^^^^^^^ entity.name.function.sql
+--                    ^^ keyword.operator.word.sql
+
+CREATE VIEW v_name AS SELECT 1;
+--          ^^^^^^ entity.name.function.sql
+
+DROP TABLE drop_me;
+--         ^^^^^^^ entity.name.function.sql
+
+ALTER TABLE alter_me RENAME TO new_me;
+--          ^^^^^^^^ entity.name.function.sql
+--                   ^^^^^^ keyword.other.rename.sql
+--                          ^^ keyword.other.rename.sql
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+CREATE TRIGGER trg BEFORE INSERT ON tbl FOR EACH ROW WHEN NEW.a IS NULL BEGIN SELECT 1; END;
+--             ^^^ entity.name.function.sql
+--                 ^^^^^^ keyword.other.sql
+--                   ^^^ keyword.other.sql
+--                                          ^^^^ keyword.other.sql
+--                                               ^^^ keyword.other.sql
+--                                                                      ^^^^^ keyword.other.LUW.sql
+--                                                                                      ^^^ keyword.other.DML.sql
+
+PRAGMA foreign_keys(on);
+--                  ^^ constant.language.boolean.sql
+
+PRAGMA journal_mode = WAL;
+--     ^^^^^^^^^^^^ support.constant.pragma-name.sql
+--                    ^^^ constant.language.pragma-value.sql
+
+PRAGMA main.user_version = 24;
+--     ^^^^^^^^^^^^^^^^^ support.constant.pragma-name.sql
+--                         ^^ constant.numeric.sql
+
+PRAGMA synchronous = FULL;
+--                   ^^^^ constant.language.pragma-value.sql
+
+PRAGMA foreign_keys = true;
+--                    ^^^^ constant.language.boolean.sql
+
+
+CREATE TEMPORARY VIEW tv AS SELECT 1;
+--     ^^^^^^^^^ keyword.other.sql
+--               ^^^^ keyword.other.sql
+--                    ^^ entity.name.function.sql
+
+CREATE TEMP TRIGGER tt BEFORE INSERT ON tbl BEGIN SELECT 1; END;
+--     ^^^^ keyword.other.sql
+--          ^^^^^^^ keyword.other.sql
+--                  ^^ entity.name.function.sql
+--                     ^^^^^^ keyword.other.sql
+
+CREATE TABLE as_tbl AS SELECT 1;
+--           ^^^^^^ entity.name.function.sql
+
+DROP INDEX idx;
+--         ^^^ entity.name.function.sql
+
+DROP VIEW v;
+--        ^ entity.name.function.sql
+
+DROP TRIGGER trg;
+--           ^^^ entity.name.function.sql
+
+ALTER TABLE ONLY t ADD COLUMN a INT;
+--          ^^^^ keyword.other.sql
+--               ^ entity.name.function.sql
+
+
+
+
+
+
+
+
+
+
+PRAGMA foreign_keys(off);
+--                  ^^^ constant.language.boolean.sql
+
+PRAGMA temp_store = MEMORY;
+--     ^^^^^^^^^^ support.constant.pragma-name.sql
+--                  ^^^^^^ constant.language.pragma-value.sql
+
+PRAGMA locking_mode = EXCLUSIVE;
+--                    ^^^^^^^^^ constant.language.pragma-value.sql
+
+
+
+create table meta_scope_tbl (id int);
+--           ^^^^^^^^^^^^^^ meta.create.sql entity.name.function.sql
+
+DROP TABLE meta_scope_drop;
+--         ^^^^^^^^^^^^^^^ meta.drop.sql entity.name.function.sql
+
+ALTER TABLE meta_scope_alter RENAME TO meta_scope_new;
+--          ^^^^^^^^^^^^^^^^ meta.alter.sql entity.name.function.sql
+
+
+DROP TABLE drop_cascade CASCADE;
+--         ^^^^^^^^^^^^ entity.name.function.sql
+--                      ^^^^^^^ keyword.other.cascade.sql
+
+
+
+CREATE TRIGGER meta_trg BEFORE INSERT ON t BEGIN SELECT 1; SELECT 2; END;
+--             ^^^^^^^^ meta.create.sql entity.name.function.sql
+--                                               ^^^^^^ meta.create.sql keyword.other.DML.sql
+--                                                                   ^^^ meta.create.sql keyword.other.DML.sql
+
+
+CREATE TRIGGER meta_case BEFORE INSERT ON t BEGIN SELECT CASE WHEN NEW.a IS NULL THEN 1 ELSE 2 END; SELECT 3; END;
+--                                                                                                  ^^^^^^ meta.create.sql keyword.other.DML.sql
+--                                                                                                            ^^^ meta.create.sql keyword.other.DML.sql
