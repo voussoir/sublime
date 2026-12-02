@@ -759,6 +759,53 @@ ALTER TABLE t ALTER COLUMN c SET DEFAULT 0;
 SELECT 1;
 -- <- - meta.alter
 
+-- Regression: BEGIN only opens a body in CREATE TRIGGER.
+CREATE TABLE ev (begin INT, finish INT);
+SELECT 1;
+-- <- - meta.create
+
+CREATE TRIGGER trg_meta AFTER DELETE ON t BEGIN DELETE FROM u; END;
+--                                        ^^^^^ meta.create.sql keyword.other.LUW.sql
+--                                                             ^^^ meta.create.sql keyword.other.DML.sql
+SELECT 1;
+-- <- - meta.create
+
+-- Regression: a missing semicolon must not leak into the next statement.
+CREATE TABLE a (x INT)
+CREATE TABLE b (x INT);
+-- <- meta.create.sql keyword.other.ddl.sql
+SELECT 1;
+-- <- - meta.create
+
+CREATE TABLE c (x INT)
+GO
+-- <- keyword.other.sql - meta.create
+SELECT 1;
+-- <- - meta.create
+
+DROP TABLE d
+ALTER TABLE e ADD f INT;
+-- <- meta.alter.sql - meta.drop
+SELECT 1;
+-- <- - meta.alter - meta.drop
+
+PRAGMA foreign_keys = ON
+DELETE FROM t;
+-- <- keyword.other.DML.sql - constant
+--           ^ punctuation.terminator.statement.sql
+
+PRAGMA foreign_keys = ON -- trailing comment
+DELETE FROM t;
+-- <- keyword.other.DML.sql - constant
+
+-- IF NOT EXISTS belongs to the CREATE statement.
+CREATE TABLE IF NOT EXISTS m (x INT);
+--           ^^^^^^^^^^^^^ meta.create.sql
+--                         ^ meta.create.sql entity.name.function.sql
+
+DROP VIEW IF EXISTS mv;
+--        ^^^^^^^^^ meta.drop.sql
+
 -- More CREATE/DROP object types.
 CREATE MATERIALIZED VIEW mv AS SELECT 1;
 --     ^^^^^^^^^^^^^^^^^ keyword.other.sql
@@ -771,3 +818,24 @@ CREATE UNIQUE NONCLUSTERED INDEX ix ON t (a);
 DROP MATERIALIZED VIEW mv;
 --   ^^^^^^^^^^^^^^^^^ keyword.other.sql
 --                     ^^ entity.name.function.sql
+
+-- Trigger missing END, and trigger missing BEGIN: the next DDL statement closes it.
+CREATE TRIGGER tr_no_end AFTER INSERT ON t BEGIN SELECT 1;
+CREATE TABLE after_no_end (a INT);
+-- <- meta.create.sql keyword.other.ddl.sql
+--           ^^^^^^^^^^^^ entity.name.function.sql
+SELECT 1;
+-- <- - meta.create
+
+CREATE TRIGGER tr_no_begin AFTER INSERT ON t
+CREATE TABLE after_no_begin (a INT);
+--           ^^^^^^^^^^^^^^ entity.name.function.sql
+SELECT 1;
+-- <- - meta.create
+
+-- ALTER missing its semicolon.
+ALTER TABLE t ADD c INT
+CREATE TABLE after_alter (a INT);
+-- <- meta.create.sql - meta.alter
+SELECT 1;
+-- <- - meta.alter - meta.create

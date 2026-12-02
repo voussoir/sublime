@@ -15,23 +15,34 @@ first_line_match: |-
 
 variables:
   end_identifier: (?![ \t]*\.)(?![.\w'"`])
+  # Optional words between CREATE/ALTER/DROP and the object type.
+  ddl_prefix: (?:(?:or\s+replace|temp|temporary|virtual|unique|materialized|unlogged|fulltext|spatial|clustered|nonclustered)\s+)*
+  # Object types that, after CREATE/ALTER/DROP, unambiguously start a new DDL statement.
+  ddl_object: (?:table(?:space)?|view|index|trigger|database|schema|function|procedure|sequence|type|domain|extension|role|user)
+  # Lookahead for "a new statement starts here", used to close a DDL statement whose semicolon is missing.
+  next_ddl: (?i)(?=\b(?:create|alter|drop)\s+{{ddl_prefix}}{{ddl_object}}\b)
+  next_create_alter: (?i)(?=\b(?:create|alter)\s+{{ddl_prefix}}{{ddl_object}}\b)
 
 contexts:
   prototype:
     - include: comments
   main:
+    - match: (?i:\b(create(?:\s+or\s+replace)?)\s+((?:(?:temp|temporary)\s+)?trigger)\b\s*)
+      captures:
+        1: keyword.other.ddl.sql
+        2: keyword.other.sql
+      push: create-trigger-condition
     - match: |-
         (?xi)
         \b(create(?:\s+or\s+replace)?)\s+
         (
-            (?:(?:temp|temporary|unlogged)\s+)?(?:table(?:space)?|view|trigger)
+            (?:(?:temp|temporary|unlogged)\s+)?(?:table(?:space)?|view)
           | virtual\s+table
           | materialized\s+view
           | (?:(?:fulltext|spatial|unique)\s+)?(?:(?:clustered|nonclustered)\s+)?index
           | aggregate|conversion|database|domain|extension|function|group|language|operator\s+class|operator|procedure|role|rule|schema|sequence|type|user
         )
         \b\s*
-      scope: meta.create.sql
       captures:
         1: keyword.other.ddl.sql
         2: keyword.other.sql
@@ -45,7 +56,6 @@ contexts:
           | table(?:space)?|trigger|type|user|view
         )
         \b
-      scope: meta.drop.sql
       captures:
         1: keyword.other.ddl.sql
         2: keyword.other.sql
@@ -59,11 +69,14 @@ contexts:
           | table(?:space)?|trigger|type|user|view
         )
         \b
-      scope: meta.alter.sql
       captures:
         1: keyword.other.ddl.sql
         2: keyword.other.sql
       push: alter-condition
+    - match: (?i)^\s*(go)\b(?=\s*\d*\s*$)
+      comment: T-SQL batch separator
+      captures:
+        1: keyword.other.sql
     - match: |-
         (?xi)
 
@@ -320,27 +333,47 @@ contexts:
       # Handle situations where the schema and .
     - match: (?=\S)
       pop: true
+  statement-end:
+    - match: ';'
+      scope: punctuation.terminator.statement.sql
+      pop: true
+    - match: (?i)^(?=\s*go\b\s*\d*\s*$)
+      pop: true
   create-condition:
+    - meta_scope: meta.create.sql
     - include: dml-condition
     - match: (?=\S)
       set: [create-body, identifier-create]
+  create-trigger-condition:
+    - meta_scope: meta.create.sql
+    - include: dml-condition
+    - match: (?=\S)
+      set: [create-trigger-body, identifier-create]
   alter-condition:
+    - meta_scope: meta.alter.sql
     - include: dml-condition
     - match: (?i)\bonly\b
       scope: keyword.other.sql
     - match: (?=\S)
       set: [alter-body, identifier-create]
   drop-condition:
+    - meta_scope: meta.drop.sql
     - include: dml-condition
     - match: (?=\S)
       set: [drop-body, identifier-create]
   create-body:
     - meta_scope: meta.create.sql
+    - include: statement-end
+    - match: '{{next_ddl}}'
+      pop: true
+    - include: main
+  create-trigger-body:
+    - meta_scope: meta.create.sql
     - match: (?i)\bbegin\b
       scope: keyword.other.LUW.sql
       push: trigger-body
-    - match: ';'
-      scope: punctuation.terminator.statement.sql
+    - include: statement-end
+    - match: '{{next_ddl}}'
       pop: true
     - include: main
   trigger-body:
@@ -349,6 +382,9 @@ contexts:
       push: trigger-case
     - match: (?i)\bend\b
       scope: keyword.other.DML.sql
+      pop: true
+    - match: '{{next_ddl}}'
+      comment: Missing END
       pop: true
     - match: ';'
       scope: punctuation.terminator.statement.sql
@@ -363,8 +399,8 @@ contexts:
     - include: main
   alter-body:
     - meta_scope: meta.alter.sql
-    - match: ';'
-      scope: punctuation.terminator.statement.sql
+    - include: statement-end
+    - match: '{{next_create_alter}}'
       pop: true
     - include: alter-clauses
     - include: main
@@ -391,27 +427,31 @@ contexts:
         2: keyword.other.sql
   drop-body:
     - meta_scope: meta.drop.sql
-    - match: ';'
-      scope: punctuation.terminator.statement.sql
+    - include: statement-end
+    - match: '{{next_ddl}}'
       pop: true
     - include: main
   pragma-body:
-    - match: ';'
-      scope: punctuation.terminator.statement.sql
-      pop: true
+    - include: pragma-end
     - match: (?i:\b[\w.]+\b)
       scope: support.constant.pragma-name.sql
       set: pragma-args
     - include: main
   pragma-args:
-    - match: ';'
-      scope: punctuation.terminator.statement.sql
-      pop: true
+    - include: pragma-end
     - match: (?i:\b(on|off|yes|no)\b)
       scope: constant.language.boolean.sql
     - match: (?i:\b(delete|truncate|persist|memory|wal|normal|full|extra|exclusive|incremental|none|file|default|passive|restart|noop|fast)\b)
       scope: constant.language.pragma-value.sql
     - include: main
+  pragma-end:
+    - match: ';'
+      scope: punctuation.terminator.statement.sql
+      pop: true
+    # A PRAGMA is one line long, so a missing semicolon must not leak pragma
+    # values into the next statement.
+    - match: ^|(?=\n)
+      pop: true
   dml-condition:
     - match: (?i:\b(if)\b)
       scope: keyword.control.flow.sql
