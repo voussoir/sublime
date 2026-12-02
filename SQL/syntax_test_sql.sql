@@ -712,3 +712,62 @@ CREATE TRIGGER meta_trg BEFORE INSERT ON t BEGIN SELECT 1; SELECT 2; END;
 CREATE TRIGGER meta_case BEFORE INSERT ON t BEGIN SELECT CASE WHEN NEW.a IS NULL THEN 1 ELSE 2 END; SELECT 3; END;
 --                                                                                                  ^^^^^^ meta.create.sql keyword.other.DML.sql
 --                                                                                                            ^^^ meta.create.sql keyword.other.DML.sql
+
+
+-- Regression: DROP and ADD must match whole words.
+DROP TABLESPACE ts;
+--   ^^^^^^^^^^ keyword.other.sql
+--              ^^ meta.drop.sql entity.name.function.sql
+
+ALTER TABLE t DROP user_id;
+--            ^^^^ keyword.other.drop.sql
+--                 ^^^^^^^ - keyword - entity
+
+ALTER TABLE t DROP type_code;
+--                 ^^^^^^^^^ - keyword - entity
+
+ALTER TABLE t ADD index_count INT;
+--            ^^^ keyword.other.add.sql
+--                ^^^^^^^^^^^ - keyword
+
+ALTER TABLE t ADD columnist TEXT;
+--                ^^^^^^^^^ - keyword
+
+-- Regression: DROP inside ALTER must not leave meta.alter open.
+ALTER TABLE t DROP INDEX i;
+--            ^^^^ meta.alter.sql keyword.other.drop.sql
+--                 ^^^^^ keyword.other.sql
+SELECT 1;
+-- <- - meta.alter - meta.drop
+
+-- SQLite: the COLUMN keyword is optional.
+ALTER TABLE t ADD c INT;
+--            ^^^ keyword.other.add.sql
+--                  ^^^ storage.type.sql
+
+ALTER TABLE t DROP c;
+--            ^^^^ keyword.other.drop.sql
+
+ALTER TABLE t RENAME c TO d;
+--            ^^^^^^ keyword.other.rename.sql
+--                     ^^ keyword.other.rename.sql
+
+ALTER TABLE t ALTER COLUMN c SET DEFAULT 0;
+--            ^^^^^ meta.alter.sql keyword.other.ddl.sql
+--                  ^^^^^^ keyword.other.sql
+--                               ^^^^^^^ storage.modifier.sql
+SELECT 1;
+-- <- - meta.alter
+
+-- More CREATE/DROP object types.
+CREATE MATERIALIZED VIEW mv AS SELECT 1;
+--     ^^^^^^^^^^^^^^^^^ keyword.other.sql
+--                       ^^ entity.name.function.sql
+
+CREATE UNIQUE NONCLUSTERED INDEX ix ON t (a);
+--     ^^^^^^^^^^^^^^^^^^^^^^^^^ keyword.other.sql
+--                               ^^ entity.name.function.sql
+
+DROP MATERIALIZED VIEW mv;
+--   ^^^^^^^^^^^^^^^^^ keyword.other.sql
+--                     ^^ entity.name.function.sql

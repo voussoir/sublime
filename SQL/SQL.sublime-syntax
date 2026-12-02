@@ -24,10 +24,11 @@ contexts:
         (?xi)
         \b(create(?:\s+or\s+replace)?)\s+
         (
-            (?:(?:temp|temporary)\s+)?(?:table(?:space)?|view|trigger)
+            (?:(?:temp|temporary|unlogged)\s+)?(?:table(?:space)?|view|trigger)
           | virtual\s+table
-          | (?:(?:fulltext|spatial|unique)\s+)?index
-          | aggregate|conversion|database|domain|function|group|language|operator\s+class|operator|procedure|rule|schema|sequence|type|user
+          | materialized\s+view
+          | (?:(?:fulltext|spatial|unique)\s+)?(?:(?:clustered|nonclustered)\s+)?index
+          | aggregate|conversion|database|domain|extension|function|group|language|operator\s+class|operator|procedure|role|rule|schema|sequence|type|user
         )
         \b\s*
       scope: meta.create.sql
@@ -35,34 +36,34 @@ contexts:
         1: keyword.other.ddl.sql
         2: keyword.other.sql
       push: create-condition
-    - match: (?i:\s*\b(drop)\s+(aggregate|conversion|database|domain|function|group|index|language|operator class|operator|procedure|rule|schema|sequence|table|tablespace|trigger|type|user|view))
+    - match: |-
+        (?xi)
+        \b(drop)\s+
+        (
+            aggregate|conversion|database|domain|extension|function|group|index|language
+          | materialized\s+view|operator\s+class|operator|procedure|role|rule|schema|sequence
+          | table(?:space)?|trigger|type|user|view
+        )
+        \b
       scope: meta.drop.sql
       captures:
         1: keyword.other.ddl.sql
         2: keyword.other.sql
       push: drop-condition
-    - match: (?i:\s*\b(alter)\s+(aggregate|conversion|database|domain|function|group|index|language|operator class|operator|procedure|rule|schema|sequence|table|tablespace|trigger|type|user|view)\s+)
+    - match: |-
+        (?xi)
+        \b(alter)\s+
+        (
+            aggregate|conversion|database|domain|extension|function|group|index|language
+          | materialized\s+view|operator\s+class|operator|procedure|role|rule|schema|sequence
+          | table(?:space)?|trigger|type|user|view
+        )
+        \b
       scope: meta.alter.sql
       captures:
         1: keyword.other.ddl.sql
         2: keyword.other.sql
       push: alter-condition
-    - match: (?i:\b(rename)\s+(to)\b)
-      scope: keyword.other.rename.sql
-    - match: (?i:\b(rename)\s+(column)\s+(?:\w+|"[^"]*"|`[^`]*`|\[[^\]]*\]|'[^']*')\s+(to)\b)
-      captures:
-        1: keyword.other.rename.sql
-        2: keyword.other.sql
-        3: keyword.other.rename.sql
-    - match: (?i:\b(drop)\s+(column)\b)
-      captures:
-        1: keyword.other.drop.sql
-        2: keyword.other.sql
-    - match: (?i:\s*\b(add)\s+(column|constraint|fulltext\s+(index|key)|index|spatial\s+(index|key)))
-      scope: meta.add.sql
-      captures:
-        1: keyword.other.add.sql
-        2: keyword.other.sql
     - match: |-
         (?xi)
 
@@ -365,7 +366,29 @@ contexts:
     - match: ';'
       scope: punctuation.terminator.statement.sql
       pop: true
+    - include: alter-clauses
     - include: main
+  alter-clauses:
+    # The COLUMN keyword is optional in SQLite's ADD, DROP and RENAME.
+    - match: (?i:\b(add)\b(?:\s+(column|constraint|(?:fulltext|spatial)\s+(?:index|key)|index)\b)?)
+      scope: meta.add.sql
+      captures:
+        1: keyword.other.add.sql
+        2: keyword.other.sql
+    - match: (?i:\b(drop)\b(?:\s+(column|constraint|index)\b)?)
+      captures:
+        1: keyword.other.drop.sql
+        2: keyword.other.sql
+    - match: (?i:\b(rename)\b(?:\s+(column|constraint|index)\b)?)
+      captures:
+        1: keyword.other.rename.sql
+        2: keyword.other.sql
+    - match: (?i:\bto\b)
+      scope: keyword.other.rename.sql
+    - match: (?i:\b(alter)\b(?:\s+(column)\b)?)
+      captures:
+        1: keyword.other.ddl.sql
+        2: keyword.other.sql
   drop-body:
     - meta_scope: meta.drop.sql
     - match: ';'
