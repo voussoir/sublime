@@ -1009,6 +1009,11 @@ CREATE TABLE my (id INT UNSIGNED AUTO_INCREMENT, KEY (id));
 --                               ^^^^^^^^^^^^^^ storage.modifier.sql
 --                                               ^^^ storage.modifier.sql
 
+-- Authorization.
+GRANT SELECT ON t TO u WITH GRANT OPTION;
+-- <- keyword.other.authorization.sql
+--                     ^^^^^^^^^^^^^^^^^ keyword.other.authorization.sql
+
 -- PostgreSQL "#>" is an operator, not a MySQL comment.
 SELECT a #> '{x}' FROM t;
 --       ^^ - comment
@@ -1057,14 +1062,48 @@ CREATE TABLE `c``d`.[e]]f] (x INT);
 --                 ^ punctuation.accessor.dot.sql
 --                   ^^^^ entity.name.function.sql
 
+-- GLOB is an operator, glob(pattern, string) a function.
+SELECT * FROM t WHERE a GLOB 'x*' AND glob('*.txt', b);
+--                      ^^^^ keyword.operator.logical.sql
+--                                    ^^^^ support.function.sql - keyword
+
+-- sqlite_* and pragma_* functions.
+SELECT sqlite_version(), sqlite_compileoption_used('X') FROM pragma_table_info('t');
+--     ^^^^^^^^^^^^^^ support.function.sql
+--                       ^^^^^^^^^^^^^^^^^^^^^^^^^ support.function.sql
+--                                                           ^^^^^^^^^^^^^^^^^ support.function.sql
+
+-- Concatenation.
+SELECT a || b;
+--       ^^ keyword.operator.concatenation.sql
+
+-- COMMENT ON (PostgreSQL).
+COMMENT ON TABLE t IS 'x';
+-- <- keyword.other.object-comments.sql
+--                 ^^ keyword.other.object-comments.sql
+--                    ^^^ string.quoted.single.sql - keyword
+
 -- Qualified wildcard followed by something other than a list separator.
 SELECT t.* REPLACE (a AS b) FROM t;
 --       ^ variable.language.wildcard.asterisk.sql
+
+-- Conflict keywords outside their usual multi-word forms.
+INSERT IGNORE t VALUES (1);
+--     ^^^^^^ keyword.other.conflict.sql
+
+CREATE TABLE cf (a INT UNIQUE ON CONFLICT
+    ABORT);
+--  ^^^^^ keyword.other.conflict.sql
 
 -- Doubled quote in a PostgreSQL escape string.
 SELECT E'it''s';
 --         ^^ constant.character.escape.sql
 --             ^ punctuation.terminator.statement.sql - string
+
+-- CREATE with no object name.
+CREATE TABLE (x INT);
+--            ^ - entity.name
+--              ^^^ meta.create.sql storage.type.sql
 
 -- Trigger missing END, and trigger missing BEGIN: the next DDL statement closes it.
 CREATE TRIGGER tr_no_end AFTER INSERT ON t BEGIN SELECT 1;
@@ -1080,9 +1119,30 @@ CREATE TABLE after_no_begin (a INT);
 SELECT 1;
 -- <- - meta.create
 
+-- Nested CASE inside a trigger body.
+CREATE TRIGGER tr_case AFTER INSERT ON t BEGIN SELECT CASE WHEN 1 THEN CASE 2 WHEN 2 THEN 3 END END; END;
+--                                                                     ^^^^ keyword.other.DML.sql
+--                                                                                          ^^^ keyword.other.DML.sql
+--                                                                                              ^^^ keyword.other.DML.sql
+--                                                                                                   ^^^ meta.create.sql keyword.other.DML.sql
+SELECT 1;
+-- <- - meta.create
+
 -- ALTER missing its semicolon.
 ALTER TABLE t ADD c INT
 CREATE TABLE after_alter (a INT);
 -- <- meta.create.sql - meta.alter
 SELECT 1;
 -- <- - meta.alter - meta.create
+
+-- LIKE with a parameter instead of a string, and ESCAPE with a parameter.
+SELECT * FROM t WHERE a LIKE ? AND b LIKE 'x' ESCAPE ?;
+--                           ^ variable.parameter.sql
+--                                        ^^^ meta.string.like.sql
+--                                            ^^^^^^ keyword.operator.word.sql
+--                                                   ^ variable.parameter.sql
+
+-- Malformed: the escape character ends the pattern.
+SELECT * FROM t WHERE a LIKE '%\' ESCAPE '\';
+--                                ^^^^^^ keyword.operator.word.sql
+--                                          ^ punctuation.terminator.statement.sql - string

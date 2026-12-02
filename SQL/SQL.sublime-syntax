@@ -10,7 +10,7 @@ file_extensions:
 
 first_line_match: |-
   (?xi:
-    ^ \s* -- .*? -\*- .*? \bsql\b .*? -\*-  # editorconfig
+    ^ \s* -- .*? -\*- .*? \bsql\b .*? -\*-  # Emacs modeline
   )
 
 variables:
@@ -175,6 +175,8 @@ contexts:
           | end\s+transaction
         )\b
       scope: keyword.other.LUW.sql
+    - match: (?i:\bwith\s+grant\s+option\b)
+      scope: keyword.other.authorization.sql
     - match: (?i:\b(select(\s+(distinct|top))?|insert(\s+(ignore\s+)?into)?|update|delete|replace\s+into|truncate|from|set|where|group\s+by|with|case|when|then|else|end|union(\s+all)?|intersect|except|using|order\s+by|limit|returning|recursive|materialized|distinct|all|into|(inner|cross)\s+join|join|straight_join|(full|left|right)(\s+outer)?\s+join|natural(\s+(full|left|right)(\s+outer)?|\s+(inner|cross))?\s+join)\b)
       scope: keyword.other.DML.sql
     - match: (?i:\boffset\b(?=\s*[\d?:@$(]))
@@ -196,7 +198,8 @@ contexts:
       scope: keyword.other.window.sql
     - match: (?i:\bexclude(?:\s+(?:no\s+others|current\s+row|group|ties))?\b)
       scope: keyword.other.window.sql
-    - match: (?i)\b(glob|match|regexp|isnull|notnull)\b
+    # GLOB followed by "(" is the glob(pattern, string) function instead.
+    - match: (?i)\b(glob(?!\s*\()|match|regexp|isnull|notnull)\b
       scope: keyword.operator.logical.sql
     - match: (?i:\b(without\s+rowid|generated\s+always\s+as)\b)
       scope: keyword.other.sql
@@ -229,9 +232,9 @@ contexts:
         - like-string-followed-by-unknown-escape
     - match: (?i:\bvalues\b)
       scope: keyword.other.DML.sql
-    - match: (?i:\b(grant(\swith\sgrant\soption)?|revoke)\b)
+    - match: (?i:\b(grant|revoke)\b)
       scope: keyword.other.authorization.sql
-    - match: (?i:\s*\b(comment\s+on\s+(table|column|aggregate|constraint|database|domain|function|index|operator|rule|schema|sequence|trigger|type|view))\s+.*?\s+(is)\s+)
+    - match: (?i:\b(comment\s+on\s+(table|column|aggregate|constraint|database|domain|function|index|operator|rule|schema|sequence|trigger|type|view))\s+.*?\s+(is)\s+)
       scope: keyword.other.object-comments.sql
     - match: (?i)\bas\b
       scope: keyword.operator.assignment.alias.sql
@@ -267,7 +270,7 @@ contexts:
             # SQLite core functions
             ABS|CHANGES|COALESCE|CONCAT|CONCAT_WS|FORMAT|GLOB|GROUP_CONCAT|HEX|IF|IFNULL|IIF|INSTR|JULIANDAY
           | LAST_INSERT_ROWID|LENGTH|LIKELIHOOD|LIKELY|LOAD_EXTENSION|LTRIM|NOW|NULLIF|OCTET_LENGTH|PRINTF|QUOTE
-          | RANDOM|RANDOMBLOB|REPLACE|ROUND|RTRIM|SIGN|SOUNDEX|SQLITE_SOURCE_ID|SQLITE_VERSION|STRFTIME
+          | RANDOM|RANDOMBLOB|REPLACE|ROUND|RTRIM|SIGN|SOUNDEX|STRFTIME
           | STRING_AGG|SUBSTR|TIMEDIFF|TOTAL|TOTAL_CHANGES|TYPEOF|UNHEX|UNICODE|UNISTR|UNISTR_QUOTE|UNIXEPOCH
           | UNLIKELY|ZEROBLOB
             # math functions
@@ -279,6 +282,7 @@ contexts:
         )(?=\s*\()
       scope: support.function.sql
     - match: (?i:\b(?:pragma|sqlite)_\w+(?=\s*\())
+      comment: Table-valued pragma functions and sqlite_version(), sqlite_source_id(), ...
       scope: support.function.sql
     - match: (?i)\b(cast|raise)\b(?=\s*\()
       scope: support.function.sql
@@ -308,7 +312,7 @@ contexts:
         1: punctuation.section.scope.begin.sql
         2: punctuation.section.scope.end.sql
     - match: (?i:(?<==)\s*\b(on|off|yes|no)\b)
-      comment: Boolean value following an assignment, as in a SQLite PRAGMA
+      comment: Boolean value following an assignment, as in SET x = off
       captures:
         1: constant.language.boolean.sql
     - match: (?i)\bon\b
@@ -432,11 +436,10 @@ contexts:
         4: entity.name.function.sql
         5: entity.name.function.sql
       pop: true
-      # Schema identifiers
+    # Schema qualifier ("schema." or "schema . "); the object name follows.
     - match: (?:\w+|'(?:[^']|'')+'|"(?:[^"]|"")+"|`(?:[^`]|``)+`|\[(?:[^\]]|\]\])+\])\s*(\.)
       captures:
         1: punctuation.accessor.dot.sql
-      # Handle situations where the schema and .
     - match: (?=\S)
       pop: true
   statement-end:
@@ -571,24 +574,21 @@ contexts:
       set: [like-escape-fail, inside-like-single-quoted-string]
     - match: (?=\S)
       pop: true
+  # The remaining branches are only tried after the first one read a string and
+  # then failed on ESCAPE. Each retry starts again right after LIKE, so the
+  # next token is always that string's opening quote: no fallback pop is needed.
   like-string-followed-by-escape-slash:
     - match: \'
       scope: punctuation.definition.string.begin.sql
       set: [like-escape-character-slash, like-escape-pop, inside-like-single-quoted-string-slash-escape]
-    - match: (?=\S)
-      pop: true
   like-string-followed-by-escape-caret:
     - match: \'
       scope: punctuation.definition.string.begin.sql
       set: [like-escape-character-caret, like-escape-pop, inside-like-single-quoted-string-caret-escape]
-    - match: (?=\S)
-      pop: true
   like-string-followed-by-unknown-escape:
     - match: \'
       scope: punctuation.definition.string.begin.sql
       set: [like-escape-character-any, like-escape-pop, inside-like-single-quoted-string]
-    - match: (?=\S)
-      pop: true
   inside-like-single-quoted-string-slash-escape:
     - meta_include_prototype: false
     - meta_scope: meta.string.like.sql string.quoted.single.sql
