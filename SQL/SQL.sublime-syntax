@@ -14,7 +14,7 @@ first_line_match: |-
   )
 
 variables:
-  end_identifier: (?![ \t]*\.)(?![.\w'"`])
+  end_identifier: (?![ \t]*\.)(?![.\w'"`\[])
   # Optional words between CREATE/ALTER/DROP and the object type.
   ddl_prefix: (?:(?:or\s+replace|temp|temporary|virtual|unique|materialized|unlogged|fulltext|spatial|clustered|nonclustered)\s+)*
   # Object types that, after CREATE/ALTER/DROP, unambiguously start a new DDL statement.
@@ -77,6 +77,12 @@ contexts:
       comment: T-SQL batch separator
       captures:
         1: keyword.other.sql
+    # Built-in functions that share a name with a type: a function call unless
+    # the parentheses hold only a length/precision, as in CHAR(10) or TIME(3).
+    - match: (?i:\b(date|time|datetime|char)(?=\s*\((?!\s*\d+\s*\))))
+      scope: support.function.sql
+    - match: (?i:\b(jsonb?(?:_\w+)?)(?=\s*\())
+      scope: support.function.json.sql
     - match: |-
         (?xi)
 
@@ -116,16 +122,17 @@ contexts:
     - match: |-
         (?xi)
         \b(
-            (?:(?:foreign|fulltext|primary|unique)\s+)?key
+            (?:foreign|fulltext|primary|unique)\s+key
+          | key(?=\s*(?:[\w`"\[]+\s*)?\()   # MySQL index definition: KEY [name] (cols)
           | unique|autoincrement|auto_increment|unsigned|signed|zerofill|references|check|constraint|default
           | on\s+(?:delete|update)(?:\s+(?:cascade|restrict|set\s+null|set\s+default|no\s+action))?
         )\b
       scope: storage.modifier.sql
-    - match: (?i:\b0x[0-9a-f]+\b)
+    - match: (?i:\b0x[0-9a-f]+(?:_[0-9a-f]+)*\b)
       scope: constant.numeric.sql
-    - match: (?i:\b\d+(?:\.\d*)?(?:e[+-]?\d+)?\b)
+    - match: (?i:\b\d+(?:_\d+)*(?:\.(?:\d+(?:_\d+)*)?)?(?:e[+-]?\d+)?(?![\w.]))
       scope: constant.numeric.sql
-    - match: (?i:\.\d+(?:e[+-]?\d+)?\b)
+    - match: (?i:(?<![\w.])\.\d+(?:_\d+)*(?:e[+-]?\d+)?\b)
       scope: constant.numeric.sql
     - match: (?i:\b(x)(?='(?:[0-9a-f]{2})*'))
       captures:
@@ -141,9 +148,33 @@ contexts:
       scope: keyword.other.DML.sql
     - match: (?i:\bupdate\s+of\b)
       scope: keyword.other.DML.sql
-    - match: (?i:\b(begin(?:\s+(?:deferred|immediate|exclusive))?(?:\s+(?:transaction|work))?|start\s+transaction|commit(?:\s+(?:transaction|work))?|rollback\s+to(?:\s+savepoint)?|rollback(?:\s+(?:transaction|work))?|savepoint|release(?:\s+savepoint)?|end\s+transaction)\b)
+    - match: (?i:\b(on)\s+(conflict)\s+(rollback|abort|fail|ignore|replace)\b)
+      comment: Conflict clause of a SQLite column/table constraint
+      captures:
+        1: keyword.operator.word.sql
+        2: keyword.other.DML.sql
+        3: keyword.other.conflict.sql
+    - match: (?i:\b(raise)\s*\(\s*(rollback|abort|fail|ignore)\b)
+      captures:
+        1: support.function.sql
+        2: keyword.other.conflict.sql
+    - match: |-
+        (?xi)
+        \b(
+            begin(?:\s+(?:deferred|immediate|exclusive))?(?:\s+(?:transaction|tran|work))?
+          | start\s+transaction
+          | commit(?:\s+(?:transaction|tran|work))?
+          | rollback\s+to(?:\s+savepoint)?
+          | rollback(?:\s+(?:transaction|tran|work))?
+          | savepoint
+          | release\s+savepoint
+          | release(?=\s+[\w"`\[]+\s*(?:;|$))   # RELEASE name; (not a column named "release")
+          | end\s+transaction
+        )\b
       scope: keyword.other.LUW.sql
-    - match: (?i:\b(select(\s+(distinct|top))?|insert(\s+(ignore\s+)?into)?|update|delete|replace\s+into|truncate|from|set|where|group\s+by|with|case|when|then|else|end|union(\s+all)?|intersect|except|using|order\s+by|limit|offset|returning|recursive|materialized|distinct|all|into|(inner|cross)\s+join|join|straight_join|(full|left|right)(\s+outer)?\s+join|natural(\s+(full|left|right)(\s+outer)?)?\s+join)\b)
+    - match: (?i:\b(select(\s+(distinct|top))?|insert(\s+(ignore\s+)?into)?|update|delete|replace\s+into|truncate|from|set|where|group\s+by|with|case|when|then|else|end|union(\s+all)?|intersect|except|using|order\s+by|limit|returning|recursive|materialized|distinct|all|into|(inner|cross)\s+join|join|straight_join|(full|left|right)(\s+outer)?\s+join|natural(\s+(full|left|right)(\s+outer)?|\s+(inner|cross))?\s+join)\b)
+      scope: keyword.other.DML.sql
+    - match: (?i:\boffset\b(?=\s*[\d?:@$(]))
       scope: keyword.other.DML.sql
     - match: (?i)\b(conflict|do|nothing|excluded)\b
       scope: keyword.other.DML.sql
@@ -151,13 +182,22 @@ contexts:
       scope: keyword.other.DML.sql
     - match: (?i:\b(nulls\s+(?:first|last))\b)
       scope: keyword.other.order.sql
-    - match: (?i:\b(over|filter|window|partition\s+by|rows|range|groups|unbounded|preceding|following|current\s+row)\b)
+    - match: (?i:\b(over|partition\s+by|unbounded|preceding|following|current\s+row)\b)
+      scope: keyword.other.window.sql
+    # Window keywords that are also common column names: require their usual context.
+    - match: (?i:\bfilter\b(?=\s*\())
+      scope: keyword.other.window.sql
+    - match: (?i:\bwindow\b(?=\s+\w+\s+as\b))
+      scope: keyword.other.window.sql
+    - match: (?i:\b(rows|range|groups)\b(?=\s+(?:between|unbounded|current|only|fetch|\d)))
       scope: keyword.other.window.sql
     - match: (?i:\bexclude(?:\s+(?:no\s+others|current\s+row|group|ties))?\b)
       scope: keyword.other.window.sql
     - match: (?i)\b(glob|match|regexp|isnull|notnull)\b
       scope: keyword.operator.logical.sql
-    - match: (?i:\b(without\s+rowid|strict|generated\s+always\s+as)\b)
+    - match: (?i:\b(without\s+rowid|generated\s+always\s+as)\b)
+      scope: keyword.other.sql
+    - match: (?i:\bstrict\b(?=\s*(?:;|$|,\s*without\s+rowid\b)))
       scope: keyword.other.sql
     - match: (?i:\b(deferrable(?:\s+initially\s+(?:deferred|immediate))?)\b)
       scope: keyword.other.sql
@@ -165,7 +205,7 @@ contexts:
       scope: keyword.other.sql
     - match: (?i)\bcollate\b
       scope: keyword.other.sql
-    - match: (?i:\b(attach|detach)\s+(?:database\s+)?)
+    - match: (?i:\b(attach|detach)\b(?:\s+database\b)?)
       scope: keyword.other.sql
     - match: (?i)\b(vacuum|analyze|reindex)\b
       scope: keyword.other.sql
@@ -173,7 +213,7 @@ contexts:
       scope: keyword.other.sql
     - match: (?i)\b(cascade|restrict)\b
       scope: keyword.other.cascade.sql
-    - match: (?i:\b(before|after|instead\s+of|for\s+each\s+row)\b)
+    - match: (?i:\b(before|after)\b(?=\s+(?:insert|update|delete|truncate)\b)|\binstead\s+of\b|\bfor\s+each\s+(?:row|statement)\b)
       scope: keyword.other.sql
     - include: logical-operators
     - match: (?i:\blike\b)
@@ -194,7 +234,11 @@ contexts:
       scope: keyword.operator.assignment.alias.sql
     - match: (?i)\b(asc|desc)\b
       scope: keyword.other.order.sql
-    - match: \*
+    # "*" is a wildcard in a select list, COUNT(*), t.* and RETURNING *;
+    # anywhere else it is multiplication.
+    - match: \*(?=\s*(?:,|\)|;|--|/\*|$|(?i:from|into|except|exclude)\b))
+      scope: variable.language.wildcard.asterisk.sql
+    - match: (?<=\.)\*
       scope: variable.language.wildcard.asterisk.sql
     - match: '->>|->'
       scope: keyword.operator.comparison.sql
@@ -202,9 +246,9 @@ contexts:
       scope: keyword.operator.concatenation.sql
     - match: '<<|>>|&|\||~'
       scope: keyword.operator.bitwise.sql
-    - match: "<=>|[!<>]?=|<>|<|>"
+    - match: "==|<=>|[!<>]?=|<>|<|>"
       scope: keyword.operator.comparison.sql
-    - match: '-|\+|/|%'
+    - match: '-|\+|\*|/|%'
       scope: keyword.operator.arithmetic.sql
     - match: (?i)\b(CURRENT_(DATE|TIME(STAMP)?|USER)|(SESSION|SYSTEM)_USER)\b
       comment: List of SQL99 built-in functions from http://www.oreilly.com/catalog/sqlnut/chapter/ch04.html
@@ -212,12 +256,25 @@ contexts:
     - match: (?i)\b(AVG|COUNT|MIN|MAX|SUM)(?=\s*\()
       comment: List of SQL99 built-in functions from http://www.oreilly.com/catalog/sqlnut/chapter/ch04.html
       scope: support.function.aggregate.sql
-    - match: (?i)\b(CONCATENATE|CONVERT|LOWER|SUBSTRING|TRANSLATE|TRIM|UPPER)\b
+    - match: (?i)\b(CONCATENATE|CONVERT|LOWER|SUBSTRING|TRANSLATE|TRIM|UPPER)(?=\s*\()
       scope: support.function.string.sql
-    - match: (?i:\b(ABS|CHANGES|COALESCE|CONCAT|CONCAT_WS|FORMAT|GROUP_CONCAT|HEX|IFNULL|IIF|INSTR|JULIANDAY|LAST_INSERT_ROWID|LENGTH|LIKELIHOOD|LIKELY|LOAD_EXTENSION|LTRIM|NULLIF|OCTET_LENGTH|PRINTF|QUOTE|RANDOM|RANDOMBLOB|REPLACE|ROUND|RTRIM|SIGN|SOUNDEX|SQLITE_SOURCE_ID|SQLITE_VERSION|STRFTIME|STRING_AGG|SUBSTR|TIMEDIFF|TOTAL|TOTAL_CHANGES|TYPEOF|UNHEX|UNICODE|UNIXEPOCH|UNLIKELY|ZEROBLOB)(?=\s*\())
+    - match: |-
+        (?xi)
+        \b(
+            # SQLite core functions
+            ABS|CHANGES|COALESCE|CONCAT|CONCAT_WS|FORMAT|GLOB|GROUP_CONCAT|HEX|IF|IFNULL|IIF|INSTR|JULIANDAY
+          | LAST_INSERT_ROWID|LENGTH|LIKELIHOOD|LIKELY|LOAD_EXTENSION|LTRIM|NOW|NULLIF|OCTET_LENGTH|PRINTF|QUOTE
+          | RANDOM|RANDOMBLOB|REPLACE|ROUND|RTRIM|SIGN|SOUNDEX|SQLITE_SOURCE_ID|SQLITE_VERSION|STRFTIME
+          | STRING_AGG|SUBSTR|TIMEDIFF|TOTAL|TOTAL_CHANGES|TYPEOF|UNHEX|UNICODE|UNISTR|UNISTR_QUOTE|UNIXEPOCH
+          | UNLIKELY|ZEROBLOB
+            # math functions
+          | ACOS|ACOSH|ASIN|ASINH|ATAN|ATAN2|ATANH|CEIL|CEILING|COS|COSH|DEGREES|EXP|FLOOR|LN|LOG|LOG10|LOG2
+          | MOD|PI|POW|POWER|RADIANS|SIN|SINH|SQRT|TAN|TANH|TRUNC
+            # window and percentile functions
+          | ROW_NUMBER|RANK|DENSE_RANK|PERCENT_RANK|CUME_DIST|NTILE|LAG|LEAD|FIRST_VALUE|LAST_VALUE|NTH_VALUE
+          | MEDIAN|PERCENTILE|PERCENTILE_CONT|PERCENTILE_DISC
+        )(?=\s*\()
       scope: support.function.sql
-    - match: (?i:\b(jsonb?_\w+)(?=\s*\())
-      scope: support.function.json.sql
     - match: (?i:\b(?:pragma|sqlite)_\w+(?=\s*\())
       scope: support.function.sql
     - match: (?i)\b(cast|raise)\b(?=\s*\()
@@ -234,6 +291,12 @@ contexts:
       scope: variable.parameter.sql
     - match: (?<![@:])[@$][A-Za-z_]\w*
       scope: variable.parameter.sql
+    - match: \$\d+\b
+      comment: PostgreSQL positional parameter
+      scope: variable.parameter.sql
+    - match: '@@[A-Za-z_]\w*'
+      comment: T-SQL system variable
+      scope: variable.language.sql
     - include: strings
     - match: (\()(\))
       comment: Allow for special ↩ behavior
@@ -256,7 +319,8 @@ contexts:
     - match: '--'
       scope: punctuation.definition.comment.sql
       push: inside-double-dash-comment
-    - match: '#'
+    - match: '#(?!>)'
+      comment: MySQL comment; "#>" and "#>>" are PostgreSQL JSON operators
       scope: punctuation.definition.comment.sql
       push: inside-number-sign-comment
     - match: /\*
@@ -339,20 +403,32 @@ contexts:
         - match: '"'
           scope: punctuation.definition.string.end.sql
           pop: true
+    - match: (?<![\w\])])\[(?=[^\]\d\s'"][^\]]*\])
+      comment: Bracketed identifier (SQLite, T-SQL); not an array subscript
+      scope: punctuation.definition.string.begin.sql
+      push:
+        - meta_include_prototype: false
+        - meta_scope: string.quoted.other.brackets.sql
+        - match: \]\]
+          scope: constant.character.escape.sql
+        - match: \]
+          scope: punctuation.definition.string.end.sql
+          pop: true
   identifier-create:
     - match: (?i)\bon\b
       comment: ON in CREATE INDEX ... ON table
       scope: keyword.operator.word.sql
-    - match: '(?:(\w+)|''([^'']+)''|"([^"]+)"|`([^`]+)`){{end_identifier}}'
+    - match: '(?:(\w+)|''([^'']+)''|"([^"]+)"|`([^`]+)`|\[([^\]]+)\]){{end_identifier}}'
       scope: meta.toc-list.full-identifier.sql
       captures:
         1: entity.name.function.sql
         2: entity.name.function.sql
         3: entity.name.function.sql
         4: entity.name.function.sql
+        5: entity.name.function.sql
       pop: true
       # Schema identifiers
-    - match: (?:\w+|'[^']+'|"[^"]+"|`[^`]+`)\s*(\.)
+    - match: (?:\w+|'[^']+'|"[^"]+"|`[^`]+`|\[[^\]]+\])\s*(\.)
       captures:
         1: punctuation.accessor.dot.sql
       # Handle situations where the schema and .

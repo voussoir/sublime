@@ -868,6 +868,111 @@ SELECT * FROM t WHERE a LIKE '%it''s%';
 --                                  ^ keyword.operator.wildcard.sql
 --                                    ^ punctuation.terminator.statement.sql - string
 
+-- SQLite functions that share a name with a type.
+SELECT date('now'), time('now'), datetime('now'), char(65, 66), json('{}'), jsonb('{}');
+--     ^^^^ support.function.sql
+--                  ^^^^ support.function.sql
+--                               ^^^^^^^^ support.function.sql
+--                                                ^^^^ support.function.sql
+--                                                              ^^^^ support.function.json.sql
+--                                                                          ^^^^^ support.function.json.sql
+
+CREATE TABLE ft (a CHAR(10), b TIME(3), c JSON);
+--                 ^^^^ storage.type.sql
+--                             ^^^^ storage.type.sql
+--                                        ^^^^ storage.type.sql
+
+-- Math, window and other functions.
+SELECT ceil(a), log10(a), pi(), row_number() OVER (), lag(a) OVER (), if(a, 1, 2), unistr('x') FROM t;
+--     ^^^^ support.function.sql
+--              ^^^^^ support.function.sql
+--                        ^^ support.function.sql
+--                              ^^^^^^^^^^ support.function.sql
+--                                                    ^^^ support.function.sql
+--                                                                    ^^ support.function.sql
+--                                                                                 ^^^^^^ support.function.sql
+--                                           ^^^^ keyword.other.window.sql
+
+SELECT lower(a), lower FROM t;
+--     ^^^^^ support.function.string.sql
+--               ^^^^^ - support
+
+-- Bracketed identifiers.
+CREATE TABLE [my table] ([my col] INT);
+--            ^^^^^^^^ entity.name.function.sql
+--                       ^^^^^^^^ string.quoted.other.brackets.sql
+--                                ^^^ storage.type.sql
+
+SELECT [select], [a]]b] FROM [dbo].[t];
+--     ^^^^^^^^ string.quoted.other.brackets.sql - keyword
+--                 ^^ constant.character.escape.sql
+--                      ^^^^ keyword.other.DML.sql
+
+SELECT arr[1], arr[i], ARRAY[a, b] FROM t;
+--        ^^^ - string
+--                ^^^ - string
+--                          ^^^^^^ - string
+
+-- Conflict resolution words that are also LUW keywords.
+CREATE TABLE c2 (a INT UNIQUE ON CONFLICT ROLLBACK);
+--                            ^^ keyword.operator.word.sql
+--                               ^^^^^^^^ keyword.other.DML.sql
+--                                        ^^^^^^^^ keyword.other.conflict.sql
+
+SELECT RAISE(ROLLBACK, 'x'), RAISE(ABORT, 'y');
+--     ^^^^^ support.function.sql
+--           ^^^^^^^^ keyword.other.conflict.sql
+--                                 ^^^^^ keyword.other.conflict.sql
+
+-- Asterisk: wildcard vs multiplication.
+SELECT a * b, count(*), t.*, (2*3) FROM t;
+--       ^ keyword.operator.arithmetic.sql
+--                  ^ variable.language.wildcard.asterisk.sql
+--                        ^ variable.language.wildcard.asterisk.sql
+--                            ^^^ - variable.language.wildcard
+--                             ^ keyword.operator.arithmetic.sql
+
+SELECT *
+--     ^ variable.language.wildcard.asterisk.sql
+FROM t RETURNING *;
+--               ^ variable.language.wildcard.asterisk.sql
+
+-- Keywords that are also common column names only highlight in context.
+SELECT filter, rows, range, groups, window, key, offset, release, strict, before FROM t;
+--     ^^^^^^ - keyword
+--             ^^^^ - keyword
+--                   ^^^^^ - keyword
+--                          ^^^^^^ - keyword
+--                                  ^^^^^^ - keyword
+--                                          ^^^ - storage
+--                                               ^^^^^^ - keyword
+--                                                       ^^^^^^^ - keyword
+--                                                                ^^^^^^ - keyword
+--                                                                        ^^^^^^ - keyword
+
+SELECT sum(a) OVER (ORDER BY a RANGE BETWEEN 1 PRECEDING AND CURRENT ROW) FROM t;
+--                             ^^^^^ keyword.other.window.sql
+
+SELECT * FROM t ORDER BY a OFFSET 10 ROWS FETCH NEXT 5 ROWS ONLY;
+--                         ^^^^^^ keyword.other.DML.sql
+--                                   ^^^^ keyword.other.window.sql
+--                                                     ^^^^ keyword.other.window.sql
+
+RELEASE sp;
+-- <- keyword.other.LUW.sql
+
+BEGIN TRAN;
+--    ^^^^ keyword.other.LUW.sql
+
+CREATE TRIGGER t_stmt BEFORE TRUNCATE ON t FOR EACH STATEMENT EXECUTE FUNCTION f();
+--                    ^^^^^^ keyword.other.sql
+--                                         ^^^^^^^^^^^^^^^^^^ keyword.other.sql
+
+-- Joins.
+SELECT * FROM a NATURAL INNER JOIN b NATURAL CROSS JOIN c;
+--              ^^^^^^^^^^^^^^^^^^ keyword.other.DML.sql
+--                                   ^^^^^^^^^^^^^^^^^^ keyword.other.DML.sql
+
 -- IF NOT EXISTS belongs to the CREATE statement.
 CREATE TABLE IF NOT EXISTS m (x INT);
 --           ^^^^^^^^^^^^^ meta.create.sql
@@ -880,11 +985,41 @@ DROP VIEW IF EXISTS mv;
 SELECT * FROM t WHERE a = ANY(arr);
 --                        ^^^ - storage.type
 
+-- Numbers.
+SELECT 1., 1_000, 0x1F_FF, 1.5e-3;
+--     ^^ constant.numeric.sql
+--         ^^^^^ constant.numeric.sql
+--                ^^^^^^^ constant.numeric.sql
+--                         ^^^^^^ constant.numeric.sql
+
+-- Operators.
+SELECT a == b, a != b;
+--       ^^ keyword.operator.comparison.sql
+--               ^^ keyword.operator.comparison.sql
+
+-- Parameters and variables.
+SELECT $1, @@ROWCOUNT, @local;
+--     ^^ variable.parameter.sql
+--         ^^^^^^^^^^ variable.language.sql
+--                     ^^^^^^ variable.parameter.sql
+
 -- MySQL column modifiers.
 CREATE TABLE my (id INT UNSIGNED AUTO_INCREMENT, KEY (id));
 --                      ^^^^^^^^ storage.modifier.sql
 --                               ^^^^^^^^^^^^^^ storage.modifier.sql
 --                                               ^^^ storage.modifier.sql
+
+-- PostgreSQL "#>" is an operator, not a MySQL comment.
+SELECT a #> '{x}' FROM t;
+--       ^^ - comment
+--                ^^^^ keyword.other.DML.sql
+
+SELECT 1; # MySQL comment
+--        ^^^^^^^^^^^^^^^ comment.line.number-sign.sql
+
+-- Whole-word ATTACH.
+SELECT attachment FROM t;
+--     ^^^^^^^^^^ - keyword
 
 -- More CREATE/DROP object types.
 CREATE MATERIALIZED VIEW mv AS SELECT 1;
@@ -899,6 +1034,10 @@ DROP MATERIALIZED VIEW mv;
 --   ^^^^^^^^^^^^^^^^^ keyword.other.sql
 --                     ^^ entity.name.function.sql
 
+CREATE TABLE sw (x INT) STRICT, WITHOUT ROWID;
+--                      ^^^^^^ keyword.other.sql
+--                              ^^^^^^^^^^^^^ keyword.other.sql
+
 -- Backslash escapes (MySQL) are highlighted but only \' can hide a closing quote.
 SELECT 'a\tb', 'C:\\', 'x' FROM t;
 --       ^^ constant.character.escape.sql
@@ -908,6 +1047,10 @@ SELECT 'a\tb', 'C:\\', 'x' FROM t;
 SELECT '\'' FROM t;
 --      ^^ constant.character.escape.sql
 --          ^^^^ keyword.other.DML.sql - string
+
+-- Qualified wildcard followed by something other than a list separator.
+SELECT t.* REPLACE (a AS b) FROM t;
+--       ^ variable.language.wildcard.asterisk.sql
 
 -- Doubled quote in a PostgreSQL escape string.
 SELECT E'it''s';
