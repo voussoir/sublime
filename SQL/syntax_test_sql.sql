@@ -798,6 +798,38 @@ PRAGMA foreign_keys = ON -- trailing comment
 DELETE FROM t;
 -- <- keyword.other.DML.sql - constant
 
+-- Regression: backslash is literal in standard SQL and SQLite strings.
+SELECT 'C:\', x FROM t;
+--     ^^^^^ string.quoted.single.sql
+--        ^ - constant.character.escape
+--          ^ punctuation.separator.sequence.sql - string
+--              ^^^^ keyword.other.DML.sql - string
+
+-- MySQL-style escaped quote is still recognised.
+SELECT 'it\'s' FROM t;
+--        ^^ constant.character.escape.sql
+--             ^^^^ keyword.other.DML.sql - string
+
+-- PostgreSQL escape strings.
+SELECT E'a\nb';
+--     ^ storage.type.string.sql
+--        ^^ string.quoted.single.sql constant.character.escape.sql
+--            ^ punctuation.terminator.statement.sql - string
+
+-- Regression: backticks are escaped by doubling, not backslash.
+SELECT `a``b`, `c\` FROM t;
+--       ^^ string.quoted.other.backtick.sql constant.character.escape.sql
+--               ^ string.quoted.other.backtick.sql - constant
+--                  ^^^^ keyword.other.DML.sql - string
+
+-- Regression: doubled quote inside a LIKE pattern.
+SELECT * FROM t WHERE a LIKE '%it''s%';
+--                           ^^^^^^^^^ meta.string.like.sql string.quoted.single.sql
+--                               ^^ constant.character.escape.sql
+--                            ^ keyword.operator.wildcard.sql
+--                                  ^ keyword.operator.wildcard.sql
+--                                    ^ punctuation.terminator.statement.sql - string
+
 -- IF NOT EXISTS belongs to the CREATE statement.
 CREATE TABLE IF NOT EXISTS m (x INT);
 --           ^^^^^^^^^^^^^ meta.create.sql
@@ -818,6 +850,21 @@ CREATE UNIQUE NONCLUSTERED INDEX ix ON t (a);
 DROP MATERIALIZED VIEW mv;
 --   ^^^^^^^^^^^^^^^^^ keyword.other.sql
 --                     ^^ entity.name.function.sql
+
+-- Backslash escapes (MySQL) are highlighted but only \' can hide a closing quote.
+SELECT 'a\tb', 'C:\\', 'x' FROM t;
+--       ^^ constant.character.escape.sql
+--                ^^ constant.character.escape.sql
+--                     ^^^ string.quoted.single.sql
+--                         ^^^^ keyword.other.DML.sql - string
+SELECT '\'' FROM t;
+--      ^^ constant.character.escape.sql
+--          ^^^^ keyword.other.DML.sql - string
+
+-- Doubled quote in a PostgreSQL escape string.
+SELECT E'it''s';
+--         ^^ constant.character.escape.sql
+--             ^ punctuation.terminator.statement.sql - string
 
 -- Trigger missing END, and trigger missing BEGIN: the next DDL statement closes it.
 CREATE TRIGGER tr_no_end AFTER INSERT ON t BEGIN SELECT 1;

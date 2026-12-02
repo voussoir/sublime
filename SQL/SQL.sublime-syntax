@@ -284,8 +284,11 @@ contexts:
     - match: \\.
       scope: constant.character.escape.sql
   strings:
-    - match: "'"
-      scope: punctuation.definition.string.begin.sql
+    - match: (?i:\b(e)('))
+      comment: PostgreSQL escape string, the only kind where backslash escapes are standard
+      captures:
+        1: storage.type.string.sql
+        2: punctuation.definition.string.begin.sql
       push:
         - meta_include_prototype: false
         - meta_scope: string.quoted.single.sql
@@ -295,15 +298,35 @@ contexts:
           scope: punctuation.definition.string.end.sql
           pop: true
         - include: string-escape
+    - match: "'"
+      scope: punctuation.definition.string.begin.sql
+      push:
+        - meta_include_prototype: false
+        - meta_scope: string.quoted.single.sql
+        - match: "''"
+          scope: constant.character.escape.sql
+        # Backslash is literal in standard SQL, SQLite, PostgreSQL and T-SQL, but
+        # MySQL treats \' as an escaped quote. Accept \' as an escape only when it
+        # is not followed by something that usually comes after a closing quote,
+        # so 'C:\' still ends the string.
+        - match: \\'(?![\s,);])
+          scope: constant.character.escape.sql
+        # Other MySQL-style escapes (\n, \t, \\) are highlighted but never end the string.
+        - match: \\[^'\n]
+          scope: constant.character.escape.sql
+        - match: "'"
+          scope: punctuation.definition.string.end.sql
+          pop: true
     - match: "`"
       scope: punctuation.definition.string.begin.sql
       push:
         - meta_include_prototype: false
         - meta_scope: string.quoted.other.backtick.sql
+        - match: "``"
+          scope: constant.character.escape.sql
         - match: "`"
           scope: punctuation.definition.string.end.sql
           pop: true
-        - include: string-escape
     - match: '"'
       scope: punctuation.definition.string.begin.sql
       push:
@@ -498,6 +521,8 @@ contexts:
   inside-like-single-quoted-string:
     - meta_include_prototype: false
     - meta_scope: meta.string.like.sql string.quoted.single.sql
+    - match: "''"
+      scope: constant.character.escape.sql
     - match: \'
       scope: punctuation.definition.string.end.sql
       pop: true
