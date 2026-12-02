@@ -1048,6 +1048,15 @@ SELECT '\'' FROM t;
 --      ^^ constant.character.escape.sql
 --          ^^^^ keyword.other.DML.sql - string
 
+-- Regression: quoted DDL names may contain doubled quotes.
+CREATE TABLE "a""b" (x INT);
+--            ^^^^ meta.toc-list.full-identifier.sql entity.name.function.sql
+
+CREATE TABLE `c``d`.[e]]f] (x INT);
+--           ^^^^^^ - entity.name
+--                 ^ punctuation.accessor.dot.sql
+--                   ^^^^ entity.name.function.sql
+
 -- Qualified wildcard followed by something other than a list separator.
 SELECT t.* REPLACE (a AS b) FROM t;
 --       ^ variable.language.wildcard.asterisk.sql

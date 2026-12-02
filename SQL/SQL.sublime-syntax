@@ -14,7 +14,10 @@ first_line_match: |-
   )
 
 variables:
-  end_identifier: (?![ \t]*\.)(?![.\w'"`\[])
+  # Ends a DDL object name: not followed by a schema dot, and not cut short
+  # mid-word. Anything else may follow, including a quote that closes an
+  # enclosing string, as in Python: cur.execute('DROP INDEX idx').
+  end_identifier: (?![ \t]*\.)(?!\w)
   # Optional words between CREATE/ALTER/DROP and the object type.
   ddl_prefix: (?:(?:or\s+replace|temp|temporary|virtual|unique|materialized|unlogged|fulltext|spatial|clustered|nonclustered)\s+)*
   # Object types that, after CREATE/ALTER/DROP, unambiguously start a new DDL statement.
@@ -418,7 +421,9 @@ contexts:
     - match: (?i)\bon\b
       comment: ON in CREATE INDEX ... ON table
       scope: keyword.operator.word.sql
-    - match: '(?:(\w+)|''([^'']+)''|"([^"]+)"|`([^`]+)`|\[([^\]]+)\]){{end_identifier}}'
+    # Quoted forms escape their closing quote by doubling it, as in "a""b";
+    # the (?!") after each one stops a backtrack to a shorter name.
+    - match: '(?:(\w+)|''((?:[^'']|'''')+)''(?!'')|"((?:[^"]|"")+)"(?!")|`((?:[^`]|``)+)`(?!`)|\[((?:[^\]]|\]\])+)\](?!\])){{end_identifier}}'
       scope: meta.toc-list.full-identifier.sql
       captures:
         1: entity.name.function.sql
@@ -428,7 +433,7 @@ contexts:
         5: entity.name.function.sql
       pop: true
       # Schema identifiers
-    - match: (?:\w+|'[^']+'|"[^"]+"|`[^`]+`|\[[^\]]+\])\s*(\.)
+    - match: (?:\w+|'(?:[^']|'')+'|"(?:[^"]|"")+"|`(?:[^`]|``)+`|\[(?:[^\]]|\]\])+\])\s*(\.)
       captures:
         1: punctuation.accessor.dot.sql
       # Handle situations where the schema and .
