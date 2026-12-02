@@ -822,6 +822,44 @@ SELECT `a``b`, `c\` FROM t;
 --               ^ string.quoted.other.backtick.sql - constant
 --                  ^^^^ keyword.other.DML.sql - string
 
+-- Regression: "times" and "timestamps" are column names, not types.
+SELECT times, timestamps FROM t;
+--     ^^^^^ - storage.type
+--            ^^^^^^^^^^ - storage.type
+
+CREATE TABLE tz (a TIMESTAMPTZ, b TIMETZ(3), c TIME WITH TIME ZONE);
+--                 ^^^^^^^^^^^ storage.type.sql
+--                                ^^^^^^ storage.type.sql
+--                                       ^ constant.numeric.sql
+--                                             ^^^^^^^^^^^^^^^^^^^ storage.type.sql
+
+-- Regression: CHARACTER(n) and the other SQLite affinity type names.
+CREATE TABLE affinity (
+    a CHARACTER(20),
+--    ^^^^^^^^^ storage.type.sql
+--              ^^ constant.numeric.sql
+    b NCHAR(55),
+--    ^^^^^ storage.type.sql
+    c VARYING CHARACTER(255),
+--    ^^^^^^^^^^^^^^^^^ storage.type.sql
+    d NATIVE CHARACTER(70),
+--    ^^^^^^^^^^^^^^^^ storage.type.sql
+    e UNSIGNED BIG INT,
+--    ^^^^^^^^ storage.modifier.sql
+--             ^^^^^^^ storage.type.sql
+    f DECIMAL(10, 5),
+--    ^^^^^^^ storage.type.sql
+--            ^^ constant.numeric.sql
+--                ^ constant.numeric.sql
+    g NUMERIC(10),
+--    ^^^^^^^ storage.type.sql
+--            ^^ constant.numeric.sql
+    h UUID, i JSONB, j INTERVAL
+--    ^^^^ storage.type.sql
+--            ^^^^^ storage.type.sql
+--                     ^^^^^^^^ storage.type.sql
+);
+
 -- Regression: doubled quote inside a LIKE pattern.
 SELECT * FROM t WHERE a LIKE '%it''s%';
 --                           ^^^^^^^^^ meta.string.like.sql string.quoted.single.sql
@@ -837,6 +875,16 @@ CREATE TABLE IF NOT EXISTS m (x INT);
 
 DROP VIEW IF EXISTS mv;
 --        ^^^^^^^^^ meta.drop.sql
+
+-- ANY is a type in STRICT tables, an operator elsewhere.
+SELECT * FROM t WHERE a = ANY(arr);
+--                        ^^^ - storage.type
+
+-- MySQL column modifiers.
+CREATE TABLE my (id INT UNSIGNED AUTO_INCREMENT, KEY (id));
+--                      ^^^^^^^^ storage.modifier.sql
+--                               ^^^^^^^^^^^^^^ storage.modifier.sql
+--                                               ^^^ storage.modifier.sql
 
 -- More CREATE/DROP object types.
 CREATE MATERIALIZED VIEW mv AS SELECT 1;
