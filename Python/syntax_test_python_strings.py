@@ -88,6 +88,41 @@ conn.execute(u"""SELECT * FROM foobar WHERE %s and foo = '\t'""")
 #                                            ^ constant.other.placeholder.python
 #                                                          ^ constant.character.escape.python
 
+# Statements other than SELECT/INSERT/... also start embedded SQL
+conn.execute("DROP TABLE foobar")
+#             ^^^^ meta.string.python keyword.other.ddl.sql
+
+conn.execute("EXPLAIN QUERY PLAN SELECT 1")
+#             ^^^^^^^ keyword.other.sql
+
+conn.execute("VACUUM")
+#             ^^^^^^ keyword.other.sql
+
+conn.execute("ATTACH DATABASE 'x.db' AS x")
+#             ^^^^^^ keyword.other.sql
+
+conn.execute("ROLLBACK TO SAVEPOINT sp")
+#             ^^^^^^^^ keyword.other.LUW.sql
+
+conn.execute("COMMIT")
+#             ^^^^^^ keyword.other.LUW.sql
+
+conn.execute("END TRANSACTION")
+#             ^^^^^^^^^^^^^^^ keyword.other.LUW.sql
+
+conn.execute("ENDING soon")
+#             ^^^^^^ - keyword
+
+# A DDL name directly before the closing Python quote is still a name
+conn.execute('DROP INDEX IF EXISTS index_photos_override_filename')
+#                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ meta.string.python entity.name.function.sql
+
+conn.execute("CREATE INDEX IF NOT EXISTS idx ON photos(basename)")
+#                                        ^^^ meta.string.python entity.name.function.sql
+
+conn.execute("DROP TABLE foobar")
+#                        ^^^^^^ meta.string.python entity.name.function.sql
+
 regex = r'\b ([fobar]*){1}(?:a|b)?'
 #         ^ meta.string.python keyword.control.anchor.regexp
 #                       ^ keyword.operator.quantifier.regexp
