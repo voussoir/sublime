@@ -955,8 +955,8 @@ SELECT sum(a) OVER (ORDER BY a RANGE BETWEEN 1 PRECEDING AND CURRENT ROW) FROM t
 
 SELECT * FROM t ORDER BY a OFFSET 10 ROWS FETCH NEXT 5 ROWS ONLY;
 --                         ^^^^^^ keyword.other.DML.sql
---                                   ^^^^ keyword.other.window.sql
---                                                     ^^^^ keyword.other.window.sql
+--                                   ^^^^ keyword.other.DML.sql
+--                                                     ^^^^ keyword.other.DML.sql
 
 RELEASE sp;
 -- <- keyword.other.LUW.sql
@@ -1251,3 +1251,65 @@ CREATE TABLE after_upsert (a INT);
 --           ^^^^^^^^^^^^ entity.name.struct.table.sql
 SELECT excluded FROM t;
 --     ^^^^^^^^ - keyword
+
+-- Window definitions are their own context; frame keywords exist only inside.
+SELECT sum(a) OVER (PARTITION BY (a + b) ORDER BY coalesce(c, 0) ROWS 2 PRECEDING) AS s, preceding FROM t;
+--            ^^^^ keyword.other.window.sql - meta.group
+--        ^ - meta.group
+--                 ^ meta.group.window.sql punctuation.section.group.begin.sql
+--                  ^^^^^^^^^^^^ meta.group.window.sql keyword.other.window.sql
+--                                       ^^^^^^^^ meta.group.window.sql keyword.other.DML.sql
+--                                                               ^^^^ keyword.other.window.sql
+--                                                                      ^^^^^^^^^ keyword.other.window.sql
+--                                                                               ^ meta.group.window.sql punctuation.section.group.end.sql
+--                                                                                 ^^ keyword.operator.assignment.alias.sql - meta.group
+--                                                                                       ^^^^^^^^^ - keyword
+
+SELECT rank() OVER
+    (ORDER BY a GROUPS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING EXCLUDE GROUP) FROM t;
+--  ^ meta.group.window.sql punctuation.section.group.begin.sql
+--              ^^^^^^ keyword.other.window.sql
+--                             ^^^^^^^^^^^ keyword.other.window.sql
+--                                             ^^^^^^^^^ keyword.other.window.sql
+--                                                       ^^^^^^^^^ keyword.other.window.sql
+--                                                                 ^^^^^^^^^^^^^ keyword.other.window.sql
+--                                                                                ^^^^ keyword.other.DML.sql - meta.group
+
+SELECT sum(a) OVER w1, avg(b) OVER w2 FROM t
+WINDOW w1 AS (PARTITION BY a), w2 AS (w1 ORDER BY b RANGE UNBOUNDED PRECEDING);
+-- <- keyword.other.window.sql
+--        ^^ keyword.operator.assignment.alias.sql
+--           ^ meta.group.window.sql
+--                           ^ punctuation.separator.sequence.sql - meta.group
+--                                ^^ keyword.operator.assignment.alias.sql
+--                                                  ^^^^^ meta.group.window.sql keyword.other.window.sql
+--                                                                            ^ punctuation.terminator.statement.sql - meta.group
+
+-- Column names that are window keywords elsewhere.
+SELECT over, unbounded, preceding, following, exclude, rows, range, groups, window FROM t;
+--     ^^^^ - keyword
+--           ^^^^^^^^^ - keyword
+--                      ^^^^^^^^^ - keyword
+--                                 ^^^^^^^^^ - keyword
+--                                            ^^^^^^^ - keyword
+--                                                     ^^^^ - keyword
+--                                                           ^^^^^ - keyword
+--                                                                  ^^^^^^ - keyword
+--                                                                          ^^^^^^ - keyword
+
+SELECT over FROM t;
+--     ^^^^ - keyword
+
+-- PARTITION BY also appears in table partitioning, where RANGE is not a frame.
+CREATE TABLE m (d DATE) PARTITION BY RANGE (d);
+--                      ^^^^^^^^^^^^ keyword.other.window.sql
+--                                   ^^^^^ - keyword.other.window
+
+SELECT * FROM t FETCH FIRST 1 ROW ONLY;
+--                            ^^^ keyword.other.DML.sql
+
+-- A window definition missing its ")" ends with the statement.
+SELECT sum(a) OVER (PARTITION BY a;
+SELECT preceding FROM t;
+-- <- - meta.group
+--     ^^^^^^^^^ - keyword

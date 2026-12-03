@@ -216,17 +216,26 @@ contexts:
       scope: keyword.other.DML.sql
     - match: (?i:\b(nulls\s+(?:first|last))\b)
       scope: keyword.other.order.sql
-    - match: (?i:\b(over|partition\s+by|unbounded|preceding|following|current\s+row)\b)
+    # OVER (window definition) or OVER window_name. OVER is also a plausible
+    # column name, so it is a keyword only when a window can follow.
+    - match: (?i:\bover\b(?=\s*(?:\(|$|\w+\s*(?:,|\)|;|$|(?:from|as)\b))))
       scope: keyword.other.window.sql
-    # Window keywords that are also common column names: require their usual context.
+      push: window-definition-start
+    # WINDOW w AS (...) [, w2 AS (...)]
+    - match: (?i:\b(window)\s+\w+\s+(as)\b)
+      captures:
+        1: keyword.other.window.sql
+        2: keyword.operator.assignment.alias.sql
+      push: [window-clause, window-definition-start]
+    # Also used by table partitioning, so not limited to window definitions.
+    - match: (?i:\bpartition\s+by\b)
+      scope: keyword.other.window.sql
+    # Aggregate FILTER (WHERE ...); filter is also a common column name.
     - match: (?i:\bfilter\b(?=\s*\())
       scope: keyword.other.window.sql
-    - match: (?i:\bwindow\b(?=\s+\w+\s+as\b))
-      scope: keyword.other.window.sql
-    - match: (?i:\b(rows|range|groups)\b(?=\s+(?:between|unbounded|current|only|fetch|\d)))
-      scope: keyword.other.window.sql
-    - match: (?i:\bexclude(?:\s+(?:no\s+others|current\s+row|group|ties))?\b)
-      scope: keyword.other.window.sql
+    # OFFSET n ROWS and FETCH FIRST|NEXT n ROWS ONLY (standard SQL, T-SQL).
+    - match: (?i:\brows?\b(?=\s+(?:only|fetch)\b))
+      scope: keyword.other.DML.sql
     # GLOB followed by "(" is the glob(pattern, string) function instead.
     - match: (?i)\b(glob(?!\s*\()|match|regexp|isnull|notnull)\b
       scope: keyword.operator.logical.sql
@@ -676,7 +685,7 @@ contexts:
       scope: keyword.other.DML.sql
       set: conflict-action
     - include: conflict-group
-    - include: conflict-end
+    - include: clause-end
     - include: main
   conflict-action:
     - match: (?i:\bnothing\b)
@@ -695,7 +704,7 @@ contexts:
     - match: (?i:(?=\b(?:on\s+conflict|returning)\b))
       pop: true
     - include: conflict-group
-    - include: conflict-end
+    - include: clause-end
     - include: main
   # Parentheses inside the clause, so their ")" does not end it.
   conflict-group:
@@ -703,16 +712,57 @@ contexts:
       push:
         - match: \)
           pop: true
-        - include: conflict-end
+        - include: clause-end
         - include: upsert-update
-  # Leave the clause, without consuming, at the end of the statement or of an
-  # enclosing parenthesis (a column definition list, or a CTE in PostgreSQL).
-  conflict-end:
+  # Leave a clause context (ON CONFLICT, a window definition), without
+  # consuming, at the end of the statement or of an enclosing parenthesis
+  # (such as a column definition list, or a CTE in PostgreSQL), so a malformed
+  # clause cannot leak into what follows.
+  clause-end:
     - match: (?=;|\))
       pop: true
     - match: (?i)^(?=\s*go\b\s*\d*\s*$)
       pop: true
     - match: '{{next_ddl}}'
+      pop: true
+  # The window definition after OVER or WINDOW name AS, which may start on the
+  # next line. OVER followed by a window name instead leaves at once.
+  window-definition-start:
+    - match: \(
+      scope: punctuation.section.group.begin.sql
+      set: window-definition
+    - match: (?=\S)
+      pop: true
+  # ([base_window] [PARTITION BY ...] [ORDER BY ...] [frame])
+  # frame: ROWS|RANGE|GROUPS {bound | BETWEEN bound AND bound} [EXCLUDE ...]
+  # Frame keywords are common column names, so they are keywords only here.
+  window-definition:
+    - meta_scope: meta.group.window.sql
+    - match: \)
+      scope: punctuation.section.group.end.sql
+      pop: true
+    - match: (?i:\bexclude(?:\s+(?:no\s+others|current\s+row|group|ties))?\b)
+      scope: keyword.other.window.sql
+    - match: (?i:\b(rows|range|groups|unbounded|preceding|following|current\s+row)\b)
+      scope: keyword.other.window.sql
+    - include: window-group
+  # Parentheses inside a window definition, so their ")" does not end it.
+  window-group:
+    - match: \(
+      push:
+        - match: \)
+          pop: true
+        - include: window-group
+    - include: clause-end
+    - include: main
+  # After WINDOW w AS (...): further definitions, as in ", w2 AS (...)".
+  window-clause:
+    - match: (?i:(,)\s*\w+\s+(as)\b)
+      captures:
+        1: punctuation.separator.sequence.sql
+        2: keyword.operator.assignment.alias.sql
+      push: window-definition-start
+    - match: (?=\S)
       pop: true
   dml-condition:
     - match: (?i:\b(if)\b)
