@@ -179,12 +179,11 @@ contexts:
       scope: keyword.other.DML.sql
     - match: (?i:\bupdate\s+of\b)
       scope: keyword.other.DML.sql
-    - match: (?i:\b(on)\s+(conflict)\s+(rollback|abort|fail|ignore|replace)\b)
-      comment: Conflict clause of a SQLite column/table constraint
+    - match: (?i:\b(on)\s+(conflict)\b)
       captures:
         1: keyword.operator.word.sql
         2: keyword.other.DML.sql
-        3: keyword.other.conflict.sql
+      push: conflict-clause
     - match: (?i:\b(raise)\s*\(\s*(rollback|abort|fail|ignore)\b)
       captures:
         1: support.function.sql
@@ -209,7 +208,9 @@ contexts:
       scope: keyword.other.DML.sql
     - match: (?i:\boffset\b(?=\s*[\d?:@$(]))
       scope: keyword.other.DML.sql
-    - match: (?i)\b(conflict|do|nothing|excluded)\b
+    # DO outside an upsert: MySQL's WHILE ... DO and PostgreSQL's DO blocks.
+    # CONFLICT, NOTHING and EXCLUDED are keywords only inside conflict-clause.
+    - match: (?i)\bdo\b
       scope: keyword.other.DML.sql
     - match: (?i:\b(indexed\s+by|not\s+indexed)\b)
       scope: keyword.other.DML.sql
@@ -662,6 +663,56 @@ contexts:
     # A PRAGMA is one line long, so a missing semicolon must not leak pragma
     # values into the next statement.
     - match: ^|(?=\n)
+      pop: true
+  # After ON CONFLICT: either a constraint's conflict resolution (SQLite),
+  #   ON CONFLICT ROLLBACK | ABORT | FAIL | IGNORE | REPLACE
+  # or an upsert (SQLite, PostgreSQL),
+  #   ON CONFLICT [(target) [WHERE ...]] DO NOTHING | DO UPDATE SET ... [WHERE ...]
+  conflict-clause:
+    - match: (?i:\b(rollback|abort|fail|ignore|replace)\b)
+      scope: keyword.other.conflict.sql
+      pop: true
+    - match: (?i:\bdo\b)
+      scope: keyword.other.DML.sql
+      set: conflict-action
+    - include: conflict-group
+    - include: conflict-end
+    - include: main
+  conflict-action:
+    - match: (?i:\bnothing\b)
+      scope: keyword.other.DML.sql
+      pop: true
+    - match: (?i:\bupdate\b)
+      scope: keyword.other.DML.sql
+      set: upsert-update
+    - match: (?=\S)
+      pop: true
+  upsert-update:
+    - match: (?i:\bexcluded\b)
+      comment: The row that failed to insert, as in SET a = excluded.a
+      scope: keyword.other.DML.sql
+    # SQLite allows several upsert clauses, and RETURNING after them.
+    - match: (?i:(?=\b(?:on\s+conflict|returning)\b))
+      pop: true
+    - include: conflict-group
+    - include: conflict-end
+    - include: main
+  # Parentheses inside the clause, so their ")" does not end it.
+  conflict-group:
+    - match: \(
+      push:
+        - match: \)
+          pop: true
+        - include: conflict-end
+        - include: upsert-update
+  # Leave the clause, without consuming, at the end of the statement or of an
+  # enclosing parenthesis (a column definition list, or a CTE in PostgreSQL).
+  conflict-end:
+    - match: (?=;|\))
+      pop: true
+    - match: (?i)^(?=\s*go\b\s*\d*\s*$)
+      pop: true
+    - match: '{{next_ddl}}'
       pop: true
   dml-condition:
     - match: (?i:\b(if)\b)

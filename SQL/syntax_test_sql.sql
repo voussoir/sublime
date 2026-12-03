@@ -1188,3 +1188,66 @@ DROP FUNCTION IF EXISTS main."my func";
 DROP INDEX idx ON tbl;
 --         ^^^ - entity.name
 --             ^^ keyword.operator.word.sql
+
+-- CONFLICT, NOTHING and EXCLUDED are keywords only inside an ON CONFLICT clause.
+SELECT conflict, nothing, excluded FROM t;
+--     ^^^^^^^^ - keyword
+--               ^^^^^^^ - keyword
+--                        ^^^^^^^^ - keyword
+
+-- Constraint conflict resolution ends the clause; the definition continues.
+CREATE TABLE cr (a INT PRIMARY KEY ON CONFLICT IGNORE, b INT NOT NULL ON CONFLICT FAIL, c INT);
+--                                             ^^^^^^ keyword.other.conflict.sql
+--                                                                                ^^^^ keyword.other.conflict.sql
+--                                                                                        ^^^ storage.type.sql
+--                                                                                            ^ meta.create.sql punctuation.terminator.statement.sql
+SELECT 1;
+-- <- - meta.create
+
+-- Upsert with a target, a WHERE on the target, and parentheses in the update.
+INSERT INTO t (a, b) VALUES (1, 2)
+    ON CONFLICT (a) WHERE b > 0
+--  ^^ keyword.operator.word.sql
+--     ^^^^^^^^ keyword.other.DML.sql
+--                  ^^^^^ keyword.other.DML.sql
+    DO UPDATE SET b = (excluded.b + 1) WHERE t.b < excluded.b
+--  ^^ keyword.other.DML.sql
+--     ^^^^^^ keyword.other.DML.sql
+--                     ^^^^^^^^ keyword.other.DML.sql
+--                                                 ^^^^^^^^ keyword.other.DML.sql
+    RETURNING b;
+--  ^^^^^^^^^ keyword.other.DML.sql
+SELECT excluded FROM t;
+--     ^^^^^^^^ - keyword
+
+-- SQLite allows several upsert clauses.
+INSERT INTO t VALUES (1) ON CONFLICT (a) DO NOTHING ON CONFLICT DO UPDATE SET a = excluded.a;
+--                                          ^^^^^^^ keyword.other.DML.sql
+--                                                     ^^^^^^^^ keyword.other.DML.sql
+--                                                                                ^^^^^^^^ keyword.other.DML.sql
+
+-- PostgreSQL: ON CONFLICT ON CONSTRAINT, and an upsert inside a CTE.
+WITH ins AS (INSERT INTO t VALUES (1) ON CONFLICT ON CONSTRAINT t_pkey DO NOTHING RETURNING *) SELECT * FROM ins;
+--                                                   ^^^^^^^^^^ storage.modifier.sql
+--                                                                        ^^^^^^^ keyword.other.DML.sql
+--                                                                                          ^ variable.language.wildcard.asterisk.sql
+--                                                                                             ^^^^^^ keyword.other.DML.sql
+
+-- DO outside an upsert is still a keyword (MySQL WHILE ... DO, PostgreSQL DO blocks).
+WHILE i < 10 DO SET i = i + 1; END WHILE;
+--           ^^ keyword.other.DML.sql
+
+-- A malformed or unterminated ON CONFLICT clause does not leak.
+INSERT INTO t VALUES (1) ON CONFLICT DO;
+--                                     ^ punctuation.terminator.statement.sql
+INSERT INTO t VALUES (1) ON CONFLICT DO UPDATE SET a = 1
+GO
+-- <- keyword.other.sql
+SELECT excluded FROM t;
+--     ^^^^^^^^ - keyword
+INSERT INTO t VALUES (1) ON CONFLICT DO UPDATE SET a = 1
+CREATE TABLE after_upsert (a INT);
+-- <- meta.create.sql keyword.other.ddl.sql
+--           ^^^^^^^^^^^^ entity.name.struct.table.sql
+SELECT excluded FROM t;
+--     ^^^^^^^^ - keyword
