@@ -25,31 +25,59 @@ variables:
   # Lookahead for "a new statement starts here", used to close a DDL statement whose semicolon is missing.
   next_ddl: (?i)(?=\b(?:create|alter|drop)\s+{{ddl_prefix}}{{ddl_object}}\b)
   next_create_alter: (?i)(?=\b(?:create|alter)\s+{{ddl_prefix}}{{ddl_object}}\b)
+  # Start of a CREATE statement, before the object type.
+  create_head: \b(create(?:\s+or\s+replace)?)\s+
+  # A DDL object name, captured in one of groups 1-5. Quoted forms escape their
+  # closing quote by doubling it, as in "a""b"; the (?!") after each one stops
+  # a backtrack to a shorter name.
+  ddl_name: (?:(\w+)|'((?:[^']|'')+)'(?!')|"((?:[^"]|"")+)"(?!")|`((?:[^`]|``)+)`(?!`)|\[((?:[^\]]|\]\])+)\](?!\])){{end_identifier}}
 
 contexts:
   prototype:
     - include: comments
   main:
-    - match: (?i:\b(create(?:\s+or\s+replace)?)\s+((?:(?:temp|temporary)\s+)?trigger)\b\s*)
+    # CREATE has one rule per kind of object so that each kind's name gets its
+    # own entity.name scope.
+    - match: (?i:{{create_head}}((?:(?:temp|temporary)\s+)?trigger)\b\s*)
       captures:
         1: keyword.other.ddl.sql
         2: keyword.other.sql
-      push: create-trigger-condition
-    - match: |-
-        (?xi)
-        \b(create(?:\s+or\s+replace)?)\s+
-        (
-            (?:(?:temp|temporary|unlogged)\s+)?(?:table(?:space)?|view)
-          | virtual\s+table
-          | materialized\s+view
-          | (?:(?:fulltext|spatial|unique)\s+)?(?:(?:clustered|nonclustered)\s+)?index
-          | aggregate|conversion|database|domain|extension|function|group|language|operator\s+class|operator|procedure|role|rule|schema|sequence|type|user
-        )
-        \b\s*
+      push: [create-trigger-body, create-name-trigger, ddl-condition]
+    - match: (?i:{{create_head}}((?:(?:temp|temporary|unlogged)\s+)?table|virtual\s+table)\b\s*)
       captures:
         1: keyword.other.ddl.sql
         2: keyword.other.sql
-      push: create-condition
+      push: [create-body, create-name-table, ddl-condition]
+    - match: (?i:{{create_head}}((?:(?:temp|temporary)\s+)?view|materialized\s+view)\b\s*)
+      captures:
+        1: keyword.other.ddl.sql
+        2: keyword.other.sql
+      push: [create-body, create-name-view, ddl-condition]
+    - match: (?i:{{create_head}}((?:(?:fulltext|spatial|unique)\s+)?(?:(?:clustered|nonclustered)\s+)?index)\b\s*)
+      captures:
+        1: keyword.other.ddl.sql
+        2: keyword.other.sql
+      push: [create-body, create-name-index, ddl-condition]
+    - match: (?i:{{create_head}}(aggregate|function|procedure)\b\s*)
+      captures:
+        1: keyword.other.ddl.sql
+        2: keyword.other.sql
+      push: [create-body, create-name-function, ddl-condition]
+    - match: (?i:{{create_head}}(type|domain)\b\s*)
+      captures:
+        1: keyword.other.ddl.sql
+        2: keyword.other.sql
+      push: [create-body, create-name-type, ddl-condition]
+    - match: (?i:{{create_head}}(database|schema)\b\s*)
+      captures:
+        1: keyword.other.ddl.sql
+        2: keyword.other.sql
+      push: [create-body, create-name-namespace, ddl-condition]
+    - match: (?i:{{create_head}}(conversion|extension|group|language|operator\s+class|operator|role|rule|sequence|tablespace|user)\b\s*)
+      captures:
+        1: keyword.other.ddl.sql
+        2: keyword.other.sql
+      push: [create-body, create-name-other, ddl-condition]
     - match: |-
         (?xi)
         \b(drop)\s+
@@ -62,7 +90,7 @@ contexts:
       captures:
         1: keyword.other.ddl.sql
         2: keyword.other.sql
-      push: drop-condition
+      push: [drop-body, ddl-reference-name, ddl-condition]
     - match: |-
         (?xi)
         \b(alter)\s+
@@ -75,7 +103,7 @@ contexts:
       captures:
         1: keyword.other.ddl.sql
         2: keyword.other.sql
-      push: alter-condition
+      push: [alter-body, ddl-reference-name, alter-condition]
     - match: (?i)^\s*(go)\b(?=\s*\d*\s*$)
       comment: T-SQL batch separator
       captures:
@@ -421,13 +449,46 @@ contexts:
         - match: \]
           scope: punctuation.definition.string.end.sql
           pop: true
-  identifier-create:
+  # The name of the object a CREATE statement defines.
+  create-name-table:
+    - match: '{{ddl_name}}'
+      scope: meta.toc-list.full-identifier.sql
+      captures:
+        1: entity.name.struct.table.sql
+        2: entity.name.struct.table.sql
+        3: entity.name.struct.table.sql
+        4: entity.name.struct.table.sql
+        5: entity.name.struct.table.sql
+      pop: true
+    - include: ddl-name-common
+  create-name-view:
+    - match: '{{ddl_name}}'
+      scope: meta.toc-list.full-identifier.sql
+      captures:
+        1: entity.name.struct.view.sql
+        2: entity.name.struct.view.sql
+        3: entity.name.struct.view.sql
+        4: entity.name.struct.view.sql
+        5: entity.name.struct.view.sql
+      pop: true
+    - include: ddl-name-common
+  create-name-index:
     - match: (?i)\bon\b
-      comment: ON in CREATE INDEX ... ON table
+      comment: Unnamed index, as in PostgreSQL's CREATE INDEX ON table
       scope: keyword.operator.word.sql
-    # Quoted forms escape their closing quote by doubling it, as in "a""b";
-    # the (?!") after each one stops a backtrack to a shorter name.
-    - match: '(?:(\w+)|''((?:[^'']|'''')+)''(?!'')|"((?:[^"]|"")+)"(?!")|`((?:[^`]|``)+)`(?!`)|\[((?:[^\]]|\]\])+)\](?!\])){{end_identifier}}'
+      pop: true
+    - match: '{{ddl_name}}'
+      scope: meta.toc-list.full-identifier.sql
+      captures:
+        1: entity.name.struct.index.sql
+        2: entity.name.struct.index.sql
+        3: entity.name.struct.index.sql
+        4: entity.name.struct.index.sql
+        5: entity.name.struct.index.sql
+      pop: true
+    - include: ddl-name-common
+  create-name-function:
+    - match: '{{ddl_name}}'
       scope: meta.toc-list.full-identifier.sql
       captures:
         1: entity.name.function.sql
@@ -436,6 +497,58 @@ contexts:
         4: entity.name.function.sql
         5: entity.name.function.sql
       pop: true
+    - include: ddl-name-common
+  create-name-trigger:
+    - match: '{{ddl_name}}'
+      scope: meta.toc-list.full-identifier.sql
+      captures:
+        1: entity.name.function.trigger.sql
+        2: entity.name.function.trigger.sql
+        3: entity.name.function.trigger.sql
+        4: entity.name.function.trigger.sql
+        5: entity.name.function.trigger.sql
+      pop: true
+    - include: ddl-name-common
+  create-name-type:
+    - match: '{{ddl_name}}'
+      scope: meta.toc-list.full-identifier.sql
+      captures:
+        1: entity.name.type.sql
+        2: entity.name.type.sql
+        3: entity.name.type.sql
+        4: entity.name.type.sql
+        5: entity.name.type.sql
+      pop: true
+    - include: ddl-name-common
+  create-name-namespace:
+    - match: '{{ddl_name}}'
+      scope: meta.toc-list.full-identifier.sql
+      captures:
+        1: entity.name.namespace.sql
+        2: entity.name.namespace.sql
+        3: entity.name.namespace.sql
+        4: entity.name.namespace.sql
+        5: entity.name.namespace.sql
+      pop: true
+    - include: ddl-name-common
+  create-name-other:
+    - match: '{{ddl_name}}'
+      scope: meta.toc-list.full-identifier.sql
+      captures:
+        1: entity.name.other.sql
+        2: entity.name.other.sql
+        3: entity.name.other.sql
+        4: entity.name.other.sql
+        5: entity.name.other.sql
+      pop: true
+    - include: ddl-name-common
+  # In ALTER and DROP the name refers to an existing object, so it gets no
+  # entity.name scope and Goto Definition never lands on it.
+  ddl-reference-name:
+    - match: '{{ddl_name}}'
+      pop: true
+    - include: ddl-name-common
+  ddl-name-common:
     # Schema qualifier ("schema." or "schema . "); the object name follows.
     - match: (?:\w+|'(?:[^']|'')+'|"(?:[^"]|"")+"|`(?:[^`]|``)+`|\[(?:[^\]]|\]\])+\])\s*(\.)
       captures:
@@ -448,28 +561,17 @@ contexts:
       pop: true
     - match: (?i)^(?=\s*go\b\s*\d*\s*$)
       pop: true
-  create-condition:
-    - meta_scope: meta.create.sql
+  # IF [NOT] EXISTS between the object type and its name.
+  ddl-condition:
     - include: dml-condition
     - match: (?=\S)
-      set: [create-body, identifier-create]
-  create-trigger-condition:
-    - meta_scope: meta.create.sql
-    - include: dml-condition
-    - match: (?=\S)
-      set: [create-trigger-body, identifier-create]
+      pop: true
   alter-condition:
-    - meta_scope: meta.alter.sql
     - include: dml-condition
     - match: (?i)\bonly\b
       scope: keyword.other.sql
     - match: (?=\S)
-      set: [alter-body, identifier-create]
-  drop-condition:
-    - meta_scope: meta.drop.sql
-    - include: dml-condition
-    - match: (?=\S)
-      set: [drop-body, identifier-create]
+      pop: true
   create-body:
     - meta_scope: meta.create.sql
     - include: statement-end

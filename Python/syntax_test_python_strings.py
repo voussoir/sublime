@@ -114,14 +114,18 @@ conn.execute("ENDING soon")
 #             ^^^^^^ - keyword
 
 # A DDL name directly before the closing Python quote is still a name
-conn.execute('DROP INDEX IF EXISTS index_photos_override_filename')
-#                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ meta.string.python entity.name.function.sql
+conn.execute('CREATE TABLE photos')
+#                          ^^^^^^ meta.string.python entity.name.struct.table.sql
 
 conn.execute("CREATE INDEX IF NOT EXISTS idx ON photos(basename)")
-#                                        ^^^ meta.string.python entity.name.function.sql
+#                                        ^^^ meta.string.python entity.name.struct.index.sql
+
+# Names in ALTER and DROP refer to an existing object, so they are not definitions
+conn.execute('DROP INDEX IF EXISTS index_photos_override_filename')
+#                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ meta.string.python meta.drop.sql - entity.name
 
 conn.execute("DROP TABLE foobar")
-#                        ^^^^^^ meta.string.python entity.name.function.sql
+#                        ^^^^^^ meta.string.python meta.drop.sql - entity.name
 
 regex = r'\b ([fobar]*){1}(?:a|b)?'
 #         ^ meta.string.python keyword.control.anchor.regexp

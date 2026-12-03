@@ -23,39 +23,39 @@ SELECT "My /* Crazy Column Name" FROM my_table;
  -- <- keyword.other.ddl
 --^^^^^ keyword.other.ddl
 --      ^^^^^ keyword.other
---            ^^^ entity.name.function
---               ^^^^^^^^^^^^^^^^^^^^^^^^^^^ - entity.name.function
+--            ^^^ entity.name.struct.table
+--               ^^^^^^^^^^^^^^^^^^^^^^^^^^^ - entity.name
 
 create table some_schema.test2( id serial );
 --^^^^ meta.create keyword.other.ddl
 --     ^^^^^ meta.create keyword.other
---           ^^^^^^^^^^^^ - entity.name.function
+--           ^^^^^^^^^^^^ - entity.name
 --                      ^ punctuation.accessor.dot
---                       ^^^^^ entity.name.function
---                            ^^^^^^^^^^^^^^ - entity.name.function
+--                       ^^^^^ entity.name.struct.table
+--                            ^^^^^^^^^^^^^^ - entity.name
 
 create table some_schema . test2 ( id serial );
 --^^^^ meta.create keyword.other.ddl
 --     ^^^^^ meta.create keyword.other
 --           ^^^^^^^^^^^^^^ - entity.name
 --                       ^ punctuation.accessor.dot
---                         ^^^^^ entity.name.function
---                              ^^^^^^^^^^^^^^^ - entity.name.function
+--                         ^^^^^ entity.name.struct.table
+--                              ^^^^^^^^^^^^^^^ - entity.name
 
 create table "testing123" (id integer);
 --^^^^ meta.create keyword.other.ddl
 --     ^^^^^ meta.create keyword.other
---           ^ - entity.name.function
---            ^^^^^^^^^^ entity.name.function
---                      ^^^^^^^^^^^^^^^^ - entity.name.function
+--           ^ - entity.name
+--            ^^^^^^^^^^ entity.name.struct.table
+--                      ^^^^^^^^^^^^^^^^ - entity.name
 
 create table `dbo`."testing123" (id integer);
 --^^^^ meta.create keyword.other.ddl
 --     ^^^^^ meta.create keyword.other
---           ^^^^^^^ - entity.name.function
+--           ^^^^^^^ - entity.name
 --                ^ punctuation.accessor.dot
---                  ^^^^^^^^^^ entity.name.function
---                            ^^^^^^^^^^^^^^^^ - entity.name.function
+--                  ^^^^^^^^^^ entity.name.struct.table
+--                            ^^^^^^^^^^^^^^^^ - entity.name
 
 create table IF NOT EXISTS `testing123` (
 -- ^^^^^^^^^^^^^^^^^^^^^^^^ - meta.toc-list
@@ -109,20 +109,20 @@ create table fancy_table (
 
 CREATE INDEX ON fancy_table(mytime);
 --     ^^^^^ keyword.other.sql
---           ^^ - entity.name.function.sql
+--           ^^ - entity.name
 --           ^^ keyword.operator.word.sql
---              ^^^^^^^^^^^ entity.name.function.sql
+--              ^^^^^^^^^^^ - entity.name
 
 CREATE INDEX ON fancy_table USING gin (fancy_column gin_trgm_ops);
 --     ^^^^^ keyword.other.sql
---           ^^ - entity.name.function.sql
+--           ^^ - entity.name
 --           ^^ keyword.operator.word.sql
 
 CREATE UNIQUE INDEX ON fancy_table(fancy_column,mycount) WHERE myflag IS NULL;
 --     ^^^^^^^^^^^^ keyword.other.sql
---                  ^^ - entity.name.function.sql
+--                  ^^ - entity.name
 --                  ^^ keyword.operator.word.sql
---                     ^^^^^^^^^^^ entity.name.function.sql
+--                     ^^^^^^^^^^^ - entity.name
 --                                                       ^^^^^ keyword.other.DML.sql
 --                                                                    ^^ keyword.operator.logical.sql
 --                                                                       ^^^^ constant.language.null.sql
@@ -376,13 +376,13 @@ ROLLBACK WORK;
 CREATE TEMP TABLE temp_table (id INTEGER PRIMARY KEY AUTOINCREMENT);
 --     ^^^^ keyword.other.sql
 --          ^^^^^ keyword.other.sql
---                ^^^^^^^^^^ entity.name.function.sql
+--                ^^^^^^^^^^ entity.name.struct.table.sql
 --                                                   ^^^^^^^^^^^^^ storage.modifier.sql
 
 CREATE VIRTUAL TABLE virtual_table USING fts5(data);
 --     ^^^^^^^ keyword.other.sql
 --             ^^^^^ keyword.other.sql
---                   ^^^^^^^^^^^^^ entity.name.function.sql
+--                   ^^^^^^^^^^^^^ entity.name.struct.table.sql
 
 CREATE TABLE typed (a BLOB, b FLOAT, c DOUBLE, d CLOB, e JSON, f INT2, g INT8, h MEDIUMINT, i ANY, j TINYINT);
 --                    ^^^^ storage.type.sql
@@ -397,17 +397,17 @@ CREATE TABLE typed (a BLOB, b FLOAT, c DOUBLE, d CLOB, e JSON, f INT2, g INT8, h
 --                                                                                                   ^^^^^^^ storage.type.sql
 
 CREATE INDEX idx_name ON tbl (a);
---           ^^^^^^^^ entity.name.function.sql
+--           ^^^^^^^^ entity.name.struct.index.sql
 --                    ^^ keyword.operator.word.sql
 
 CREATE VIEW v_name AS SELECT 1;
---          ^^^^^^ entity.name.function.sql
+--          ^^^^^^ entity.name.struct.view.sql
 
 DROP TABLE drop_me;
---         ^^^^^^^ entity.name.function.sql
+--         ^^^^^^^ - entity.name
 
 ALTER TABLE alter_me RENAME TO new_me;
---          ^^^^^^^^ entity.name.function.sql
+--          ^^^^^^^^ - entity.name
 --                   ^^^^^^ keyword.other.rename.sql
 --                          ^^ keyword.other.rename.sql
 
@@ -571,7 +571,7 @@ EXPLAIN QUERY PLAN SELECT 1;
 --            ^^^^ keyword.other.sql
 
 CREATE TRIGGER trg BEFORE INSERT ON tbl FOR EACH ROW WHEN NEW.a IS NULL BEGIN SELECT 1; END;
---             ^^^ entity.name.function.sql
+--             ^^^ entity.name.function.trigger.sql
 --                 ^^^^^^ keyword.other.sql
 --                   ^^^ keyword.other.sql
 --                                          ^^^^ keyword.other.sql
@@ -600,29 +600,29 @@ PRAGMA foreign_keys = true;
 CREATE TEMPORARY VIEW tv AS SELECT 1;
 --     ^^^^^^^^^ keyword.other.sql
 --               ^^^^ keyword.other.sql
---                    ^^ entity.name.function.sql
+--                    ^^ entity.name.struct.view.sql
 
 CREATE TEMP TRIGGER tt BEFORE INSERT ON tbl BEGIN SELECT 1; END;
 --     ^^^^ keyword.other.sql
 --          ^^^^^^^ keyword.other.sql
---                  ^^ entity.name.function.sql
+--                  ^^ entity.name.function.trigger.sql
 --                     ^^^^^^ keyword.other.sql
 
 CREATE TABLE as_tbl AS SELECT 1;
---           ^^^^^^ entity.name.function.sql
+--           ^^^^^^ entity.name.struct.table.sql
 
 DROP INDEX idx;
---         ^^^ entity.name.function.sql
+--         ^^^ - entity.name
 
 DROP VIEW v;
---        ^ entity.name.function.sql
+--        ^ - entity.name
 
 DROP TRIGGER trg;
---           ^^^ entity.name.function.sql
+--           ^^^ - entity.name
 
 ALTER TABLE ONLY t ADD COLUMN a INT;
 --          ^^^^ keyword.other.sql
---               ^ entity.name.function.sql
+--               ^ - entity.name
 
 CREATE TABLE gen_virt (x INT GENERATED ALWAYS AS (1) VIRTUAL);
 --                                                   ^^^^^^^ keyword.other.sql
@@ -683,17 +683,17 @@ INSERT OR IGNORE INTO t (a) VALUES (1);
 
 
 create table meta_scope_tbl (id int);
---           ^^^^^^^^^^^^^^ meta.create.sql entity.name.function.sql
+--           ^^^^^^^^^^^^^^ meta.create.sql entity.name.struct.table.sql
 
 DROP TABLE meta_scope_drop;
---         ^^^^^^^^^^^^^^^ meta.drop.sql entity.name.function.sql
+--         ^^^^^^^^^^^^^^^ meta.drop.sql - entity.name
 
 ALTER TABLE meta_scope_alter RENAME TO meta_scope_new;
---          ^^^^^^^^^^^^^^^^ meta.alter.sql entity.name.function.sql
+--          ^^^^^^^^^^^^^^^^ meta.alter.sql - entity.name
 
 
 DROP TABLE drop_cascade CASCADE;
---         ^^^^^^^^^^^^ entity.name.function.sql
+--         ^^^^^^^^^^^^ - entity.name
 --                      ^^^^^^^ keyword.other.cascade.sql
 
 INSERT INTO t (a) VALUES (1) ON CONFLICT DO NOTHING;
@@ -704,7 +704,7 @@ INSERT INTO t (a) VALUES (1) ON CONFLICT DO NOTHING;
 
 
 CREATE TRIGGER meta_trg BEFORE INSERT ON t BEGIN SELECT 1; SELECT 2; END;
---             ^^^^^^^^ meta.create.sql entity.name.function.sql
+--             ^^^^^^^^ meta.create.sql entity.name.function.trigger.sql
 --                                               ^^^^^^ meta.create.sql keyword.other.DML.sql
 --                                                                   ^^^ meta.create.sql keyword.other.DML.sql
 
@@ -717,7 +717,7 @@ CREATE TRIGGER meta_case BEFORE INSERT ON t BEGIN SELECT CASE WHEN NEW.a IS NULL
 -- Regression: DROP and ADD must match whole words.
 DROP TABLESPACE ts;
 --   ^^^^^^^^^^ keyword.other.sql
---              ^^ meta.drop.sql entity.name.function.sql
+--              ^^ meta.drop.sql - entity.name
 
 ALTER TABLE t DROP user_id;
 --            ^^^^ keyword.other.drop.sql
@@ -899,7 +899,7 @@ SELECT lower(a), lower FROM t;
 
 -- Bracketed identifiers.
 CREATE TABLE [my table] ([my col] INT);
---            ^^^^^^^^ entity.name.function.sql
+--            ^^^^^^^^ entity.name.struct.table.sql
 --                       ^^^^^^^^ string.quoted.other.brackets.sql
 --                                ^^^ storage.type.sql
 
@@ -976,7 +976,7 @@ SELECT * FROM a NATURAL INNER JOIN b NATURAL CROSS JOIN c;
 -- IF NOT EXISTS belongs to the CREATE statement.
 CREATE TABLE IF NOT EXISTS m (x INT);
 --           ^^^^^^^^^^^^^ meta.create.sql
---                         ^ meta.create.sql entity.name.function.sql
+--                         ^ meta.create.sql entity.name.struct.table.sql
 
 DROP VIEW IF EXISTS mv;
 --        ^^^^^^^^^ meta.drop.sql
@@ -1029,15 +1029,15 @@ SELECT attachment FROM t;
 -- More CREATE/DROP object types.
 CREATE MATERIALIZED VIEW mv AS SELECT 1;
 --     ^^^^^^^^^^^^^^^^^ keyword.other.sql
---                       ^^ entity.name.function.sql
+--                       ^^ entity.name.struct.view.sql
 
 CREATE UNIQUE NONCLUSTERED INDEX ix ON t (a);
 --     ^^^^^^^^^^^^^^^^^^^^^^^^^ keyword.other.sql
---                               ^^ entity.name.function.sql
+--                               ^^ entity.name.struct.index.sql
 
 DROP MATERIALIZED VIEW mv;
 --   ^^^^^^^^^^^^^^^^^ keyword.other.sql
---                     ^^ entity.name.function.sql
+--                     ^^ - entity.name
 
 CREATE TABLE sw (x INT) STRICT, WITHOUT ROWID;
 --                      ^^^^^^ keyword.other.sql
@@ -1055,12 +1055,12 @@ SELECT '\'' FROM t;
 
 -- Regression: quoted DDL names may contain doubled quotes.
 CREATE TABLE "a""b" (x INT);
---            ^^^^ meta.toc-list.full-identifier.sql entity.name.function.sql
+--            ^^^^ meta.toc-list.full-identifier.sql entity.name.struct.table.sql
 
 CREATE TABLE `c``d`.[e]]f] (x INT);
 --           ^^^^^^ - entity.name
 --                 ^ punctuation.accessor.dot.sql
---                   ^^^^ entity.name.function.sql
+--                   ^^^^ entity.name.struct.table.sql
 
 -- GLOB is an operator, glob(pattern, string) a function.
 SELECT * FROM t WHERE a GLOB 'x*' AND glob('*.txt', b);
@@ -1109,13 +1109,13 @@ CREATE TABLE (x INT);
 CREATE TRIGGER tr_no_end AFTER INSERT ON t BEGIN SELECT 1;
 CREATE TABLE after_no_end (a INT);
 -- <- meta.create.sql keyword.other.ddl.sql
---           ^^^^^^^^^^^^ entity.name.function.sql
+--           ^^^^^^^^^^^^ entity.name.struct.table.sql
 SELECT 1;
 -- <- - meta.create
 
 CREATE TRIGGER tr_no_begin AFTER INSERT ON t
 CREATE TABLE after_no_begin (a INT);
---           ^^^^^^^^^^^^^^ entity.name.function.sql
+--           ^^^^^^^^^^^^^^ entity.name.struct.table.sql
 SELECT 1;
 -- <- - meta.create
 
@@ -1146,3 +1146,45 @@ SELECT * FROM t WHERE a LIKE ? AND b LIKE 'x' ESCAPE ?;
 SELECT * FROM t WHERE a LIKE '%\' ESCAPE '\';
 --                                ^^^^^^ keyword.operator.word.sql
 --                                          ^ punctuation.terminator.statement.sql - string
+
+-- Each kind of object a CREATE statement defines gets its own entity.name scope.
+CREATE FUNCTION f() RETURNS INT AS 'SELECT 1';
+--              ^ meta.create.sql entity.name.function.sql
+CREATE OR REPLACE PROCEDURE p() AS 'x';
+--                          ^ entity.name.function.sql
+CREATE AGGREGATE agg (int) (sfunc = f, stype = int);
+--               ^^^ entity.name.function.sql
+CREATE TYPE mood AS ENUM ('sad', 'ok');
+--          ^^^^ entity.name.type.sql
+CREATE DOMAIN posint AS INT CHECK (VALUE > 0);
+--            ^^^^^^ entity.name.type.sql
+CREATE SCHEMA IF NOT EXISTS app;
+--                          ^^^ entity.name.namespace.sql
+CREATE DATABASE shop;
+--              ^^^^ entity.name.namespace.sql
+CREATE SEQUENCE seq START 1;
+--              ^^^ entity.name.other.sql
+CREATE EXTENSION pg_trgm;
+--               ^^^^^^^ entity.name.other.sql
+CREATE TABLESPACE fast LOCATION '/ssd';
+--                ^^^^ entity.name.other.sql
+CREATE UNLOGGED TABLE scratch (a INT);
+--                    ^^^^^^^ entity.name.struct.table.sql
+CREATE OR REPLACE VIEW main.recent AS SELECT 1;
+--                     ^^^^ - entity.name
+--                          ^^^^^^ entity.name.struct.view.sql
+CREATE INDEX IF NOT EXISTS ix_a ON t (a);
+--                         ^^^^ entity.name.struct.index.sql
+--                                 ^ - entity.name
+
+-- ALTER and DROP name an existing object: not a definition, but still read as a
+-- name, so a name that is also a keyword or type is not colored as one.
+DROP TABLE IF EXISTS date;
+--                   ^^^^ meta.drop.sql - entity.name - storage
+ALTER TABLE text RENAME TO body;
+--          ^^^^ meta.alter.sql - entity.name - storage
+DROP FUNCTION IF EXISTS main."my func";
+--                           ^^^^^^^^^ - entity.name - string
+DROP INDEX idx ON tbl;
+--         ^^^ - entity.name
+--             ^^ keyword.operator.word.sql
